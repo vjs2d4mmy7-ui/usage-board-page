@@ -54,7 +54,7 @@ button.spin{animation:spin .8s linear infinite}
 .d .v.lim{color:var(--bad)}
 .err{color:var(--bad);font-size:14px;margin-top:6px}
 .old{color:var(--mute);font-size:13px;margin-top:2px}
-.stale .w,.stale .d{opacity:.45}
+.stale .w,.stale .d,.w.old,.d.old{opacity:.45}
 .banner{margin:4px 0 2px;padding:8px 10px;border-radius:10px;background:rgba(245,184,61,.14);color:var(--warn);font-size:14px}
 .foot{color:var(--mute);font-size:12px;text-align:center;margin:10px auto 0;max-width:520px}
 .empty p{margin:.5em 0;font-size:15px}
@@ -80,7 +80,7 @@ button.spin{animation:spin .8s linear infinite}
   const PLAN = { free: 'Free', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', team: 'Team', business: 'Business', enterprise: 'Enterprise', edu: 'Edu' };
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let data = null, lastFetch = 0, err = '';
+  let data = null, lastFetch = 0, err = '', cfgT = null;
 
   // 設定は URL の # に入る（#t=データ用トピック&k=鍵）。ホーム画面から開いたときのために端末にも覚えておく
   function readConfig() {
@@ -103,23 +103,31 @@ button.spin{animation:spin .8s linear infinite}
   async function load() {
     const cfg = readConfig();
     if (!cfg) { renderEmpty(); return; }
+    if (cfgT !== cfg.t) { data = null; cfgT = cfg.t; } // 鍵とトピックが変わったら、前の構成の値は出さない
+    // 端末に覚えた最後の値は、同じトピックのものだけ使う
+    const cached = () => { try { const c = JSON.parse(localStorage.getItem('ub-last') || 'null'); return c && c.t ? (c.t === cfg.t ? c.data : null) : null; } catch { return null; } };
     lastFetch = Date.now();
     $('reload').classList.add('spin');
     try {
       const res = await fetch(`${NTFY}/${encodeURIComponent(cfg.t)}/json?poll=1&since=latest`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`読み込みに失敗（${res.status}）`);
       const msgs = (await res.text()).trim().split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(m => m && m.event === 'message');
+      if (!data) data = cached();
       if (msgs.length) {
-        data = await decrypt(msgs[msgs.length - 1].message, cfg.k);
-        try { localStorage.setItem('ub-last', JSON.stringify(data)); } catch {}
+        const d = await decrypt(msgs[msgs.length - 1].message, cfg.k);
+        if (!d || !Array.isArray(d.services) || typeof d.updatedAt !== 'number') throw new Error('データの形式が違います');
+        // 手元の値より古いデータでは戻さない
+        if (!data || !(d.updatedAt < data.updatedAt)) {
+          data = d;
+          try { localStorage.setItem('ub-last', JSON.stringify({ t: cfg.t, data })); } catch {}
+        }
         err = '';
       } else {
         // 中継先には最後のデータが12時間しか残らない。それより長く止まっていたら、端末に覚えた最後の値を出す（「止まっています」の帯が付く）
-        if (!data) try { data = JSON.parse(localStorage.getItem('ub-last') || 'null'); } catch {}
         err = data ? '' : 'データがまだ届いていません';
       }
     } catch (e) {
-      if (!data) try { data = JSON.parse(localStorage.getItem('ub-last') || 'null'); } catch {}
+      if (!data) data = cached();
       err = e.name === 'OperationError' ? '鍵が合いません' : e.message;
     }
     $('reload').classList.remove('spin');
@@ -141,8 +149,13 @@ button.spin{animation:spin .8s linear infinite}
     return `あと${Math.max(1, m)}分`;
   }
   const agoMin = ts => Math.round((Date.now() / 1000 - ts) / 60);
+  // 次の更新が来るはずの時刻（Cloudflare Workers の起動: 0時〜6時は毎時0分、それ以外は10分ごと）
+  function nextSlot(ts, tz) {
+    const p = parts(ts, tz), step = Number(p.hour) < 6 ? 60 : 10;
+    return (Math.floor(ts / 60) + step - (Number(p.minute) % step)) * 60;
+  }
 
-  function winHtml(s, w, tz, now) {
+  function winHtml(s, w, tz, now, unsure) {
     const pct = Math.max(0, Math.min(100, w.usedPct));
     const lim = w.limited || pct >= 100;
     const cls = pct >= 95 || lim ? 'lv95' : pct >= 80 ? 'lv80' : '';
@@ -153,11 +166,15 @@ button.spin{animation:spin .8s linear infinite}
     const sub = period !== label && !PERIOD[w.id] ? label : '';
     // 切り捨てて出す（79.6% を「80%」と出すと、色と通知が80%の扱いになっていないのと食い違う）
     const shown = pct > 0 && pct < 1 ? '<1' : Math.floor(pct);
-    const reset = w.resetsAt ? `${stamp(w.resetsAt, tz)}（${left(w.resetsAt - now)}）` : '不明';
-    return `${sub ? `<div class="sub">${esc(sub)}</div>` : ''}<div class="w ${cls}"><span class="lbl">${esc(period)}</span>
+    // 古い値のときは、回復の予定時刻を過ぎても「回復済み」とは言い切らない
+    const rest = w.resetsAt - now <= 0 && (unsure || w.stale) ? '予定を過ぎました・未確認' : left(w.resetsAt - now);
+    const reset = w.resetsAt ? `${stamp(w.resetsAt, tz)}（${rest}）` : '不明';
+    const old = w.stale ? ' old' : '';
+    const note = w.stale && w.dataAt ? `<div class="d"><span class="k">前回の値</span><span class="v">${esc(stamp(w.dataAt, tz))} 時点</span></div>` : '';
+    return `${sub ? `<div class="sub">${esc(sub)}</div>` : ''}<div class="w ${cls}${old}"><span class="lbl">${esc(period)}</span>
         <div class="bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(pct)}" aria-label="${esc(s.name + ' ' + (sub || period))}"><div class="fill" style="width:${pct}%"></div></div>
         <span class="pct">${esc(shown)}%</span></div>
-      <div class="d"><span class="k">リセット</span><span class="v${lim ? ' lim' : ''}">${esc(reset)}</span></div>`;
+      <div class="d${old}"><span class="k">リセット</span><span class="v${lim ? ' lim' : ''}">${esc(reset)}</span></div>${note}`;
   }
 
   function render() {
@@ -165,7 +182,8 @@ button.spin{animation:spin .8s linear infinite}
     const now = Math.floor(Date.now() / 1000), tz = data.tz || 'Asia/Tokyo';
     const ago = agoMin(data.updatedAt);
     const paused = data.pausedUntil > now;
-    const late = !paused && ago > (data.cadenceMin || 10) + 15;
+    // 次に来るはずの更新から15分（＋実行の1分）過ぎても来なければ「止まっています」
+    const late = !paused && now > nextSlot(data.updatedAt, tz) + 16 * 60;
     const agoText = ago >= 120 ? `${Math.floor(ago / 60)}時間` : `${ago}分`;
     $('upd').textContent = err ? err : `${stamp(data.updatedAt, tz)} 更新${late ? `（${agoText}前）` : ''}`;
     $('upd').classList.toggle('late', Boolean(err) || late);
@@ -176,7 +194,7 @@ button.spin{animation:spin .8s linear infinite}
       const plan = s.plan ? `<span class="plan">${esc(PLAN[s.plan] || s.plan)}</span>` : '';
       const head = `<div class="name"><span class="dot"></span>${esc(s.name)}${plan}</div>`;
       const msg = s.ok ? '' : `<div class="err">取得できません：${esc(s.error || '不明')}</div>` + (s.dataAt ? `<div class="old">下は ${esc(stamp(s.dataAt, tz))} の値です</div>` : '');
-      const rows = s.windows.map(w => winHtml(s, w, tz, now)).join('');
+      const rows = s.windows.map(w => winHtml(s, w, tz, now, late || !s.ok)).join('');
       const credits = s.resetCredits > 0 ? `<div class="d"><span class="k">リセット券</span><span class="v">${esc(s.resetCredits)}枚</span></div>` : '';
       return `<section class="svc${s.ok ? '' : ' stale'}" style="--c:${COLOR[s.id] || 'var(--ink)'}">${head}${msg}${rows}${credits}</section>`;
     }).join('');
