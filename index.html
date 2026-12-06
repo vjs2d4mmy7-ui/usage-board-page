@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AIの使用量">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e0f11">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>AIの使用量</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%231c1d20'/%3E%3Ccircle cx='38' cy='62' r='9' fill='%23e8875f'/%3E%3Crect x='58' y='56' width='92' height='12' rx='6' fill='%233a3b40'/%3E%3Crect x='58' y='56' width='60' height='12' rx='6' fill='%233ddc84'/%3E%3Ccircle cx='38' cy='118' r='9' fill='%237b8cff'/%3E%3Crect x='58' y='112' width='92' height='12' rx='6' fill='%233a3b40'/%3E%3Crect x='58' y='112' width='30' height='12' rx='6' fill='%233ddc84'/%3E%3C/svg%3E">
+<style>
+/* VOICE: 参考画像1枚目の縦リスト。暗い板の上に、サービスごとの枠を静かに並べる
+   IDEA: 小さな計器の一覧。名前と色ドット、期間・バー・％、その下にリセット日時と残り時間
+   PICTURE: 横いっぱいの細いバー（緑→80%で琥珀→95%で赤）
+   COLOUR/TYPE: 地 #0e0f11、板 #1c1d20、文字は白と灰。端末の日本語書体、数字は等幅
+   LAYOUT: 1列。上に「AIの使用量」と更新時刻、下へ Claude → Codex */
+:root{color-scheme:dark;--bg:#0e0f11;--panel:#1c1d20;--edge:#2c2d31;--ink:#eeeeef;--mute:#9a9ba1;--track:#3a3b40;
+  --ok:#3ddc84;--warn:#f5b83d;--bad:#ff5f57;--claude:#e8875f;--codex:#7b8cff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
+  padding:max(14px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  -webkit-text-size-adjust:100%;overflow-x:clip}
+.panel{max-width:520px;margin:0 auto;background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:12px 14px 8px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+h1{font-size:18px;line-height:1.2;margin:0;font-weight:700;white-space:nowrap}
+.upd{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upd.late{color:var(--warn)}
+button{margin-left:auto;font:inherit;font-size:20px;line-height:1;color:var(--mute);background:none;border:0;border-radius:10px;min-width:44px;min-height:44px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--codex)}
+button.spin{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.svc{padding:10px 0 8px}
+.svc+.svc{border-top:1px solid var(--edge)}
+.name{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.plan{margin-left:auto;font-size:14px;font-weight:500;color:var(--mute)}
+.w{display:grid;grid-template-columns:40px minmax(0,1fr) 50px;column-gap:10px;align-items:center;margin-top:8px}
+.lbl{font-size:14px;color:var(--ink)}
+.bar{height:8px;border-radius:4px;background:var(--track);overflow:hidden}
+.fill{height:100%;border-radius:4px;background:var(--ok);transition:width .5s ease}
+.pct{text-align:right;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.lv80 .fill{background:var(--warn)}.lv80 .pct{color:var(--warn)}
+.lv95 .fill{background:var(--bad)}.lv95 .pct{color:var(--bad)}
+.d{display:grid;grid-template-columns:40px 66px minmax(0,1fr);column-gap:10px;font-size:13px;margin-top:3px;font-variant-numeric:tabular-nums}
+.d .k{grid-column:2;color:var(--mute);white-space:nowrap}
+.d .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d .v.lim{color:var(--bad)}
+.err{color:var(--bad);font-size:14px;margin-top:6px}
+.old{color:var(--mute);font-size:13px;margin-top:2px}
+.stale .w,.stale .d{opacity:.45}
+.foot{color:var(--mute);font-size:12px;text-align:center;margin:10px auto 0;max-width:520px}
+.empty p{margin:.5em 0;font-size:15px}
+@media (max-width:359px){.d .v{white-space:normal}.d{grid-template-columns:40px 58px minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.fill{transition:none}button.spin{animation:none}}
+</style>
+</head>
+<body>
+<div class="panel">
+  <header>
+    <h1>AIの使用量</h1>
+    <span class="upd" id="upd">読み込み中…</span>
+    <button id="reload" type="button" aria-label="今すぐ読み込み直す">⟳</button>
+  </header>
+  <div id="list" aria-live="polite"></div>
+</div>
+<p class="foot" id="foot"></p>
+<script>
+{
+  const NTFY = 'https://ntfy.sh';
+  const COLOR = { claude: 'var(--claude)', codex: 'var(--codex)' };
+  const PERIOD = { five_hour: '5時間', seven_day: '1週間' };
+  const PLAN = { free: 'Free', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', team: 'Team', business: 'Business', enterprise: 'Enterprise', edu: 'Edu' };
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let data = null, lastFetch = 0, err = '';
+
+  // 設定は URL の # に入る（#t=データ用トピック&k=鍵）。ホーム画面から開いたときのために端末にも覚えておく
+  function readConfig() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    let t = h.get('t'), k = h.get('k');
+    try {
+      if (t && k) localStorage.setItem('ub-config', JSON.stringify({ t, k }));
+      else ({ t, k } = JSON.parse(localStorage.getItem('ub-config') || '{}'));
+    } catch {}
+    return t && k ? { t, k } : null;
+  }
+  const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+  async function decrypt(blob, k) {
+    const [v, iv, ct] = blob.split('.');
+    if (v !== 'v1') throw new Error('データの形式が違います');
+    const key = await crypto.subtle.importKey('raw', b64u(k), 'AES-GCM', false, ['decrypt']);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u(iv) }, key, b64u(ct))));
+  }
+
+  async function load() {
+    const cfg = readConfig();
+    if (!cfg) { renderEmpty(); return; }
+    lastFetch = Date.now();
+    $('reload').classList.add('spin');
+    try {
+      const res = await fetch(`${NTFY}/${encodeURIComponent(cfg.t)}/json?poll=1&since=latest`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`読み込みに失敗（${res.status}）`);
+      const msgs = (await res.text()).trim().split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(m => m.event === 'message');
+      if (!msgs.length) throw new Error('データがまだ届いていません');
+      data = await decrypt(msgs[msgs.length - 1].message, cfg.k);
+      try { localStorage.setItem('ub-last', JSON.stringify(data)); } catch {}
+      err = '';
+    } catch (e) {
+      if (!data) try { data = JSON.parse(localStorage.getItem('ub-last') || 'null'); } catch {}
+      err = e.name === 'OperationError' ? '鍵が合いません' : e.message;
+    }
+    $('reload').classList.remove('spin');
+    render();
+  }
+
+  const pad = n => String(n).padStart(2, '0');
+  function parts(ts, tz) {
+    const o = {};
+    for (const p of new Intl.DateTimeFormat('en-US', { timeZone: tz, month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(ts * 1000))) o[p.type] = p.value;
+    return o;
+  }
+  const stamp = (ts, tz) => { const p = parts(ts, tz); return `${p.month}/${p.day} ${Number(p.hour)}:${pad(p.minute)}`; };
+  function left(sec) {
+    if (sec <= 0) return '回復済み';
+    const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+    if (d >= 2) return `あと${d}日`;
+    if (d === 1) return `あと1日${h}時間`;
+    if (h) return `あと${h}時間${m}分`;
+    return `あと${Math.max(1, m)}分`;
+  }
+  const agoMin = ts => Math.round((Date.now() / 1000 - ts) / 60);
+
+  function winHtml(s, w, tz, now) {
+    const pct = Math.max(0, Math.min(100, w.usedPct));
+    const lim = w.limited || pct >= 100;
+    const cls = pct >= 95 || lim ? 'lv95' : pct >= 80 ? 'lv80' : '';
+    const period = PERIOD[w.id] || w.label;
+    const shown = pct > 0 && pct < 1 ? '<1' : Math.round(pct);
+    const reset = w.resetsAt ? `${stamp(w.resetsAt, tz)}（${left(w.resetsAt - now)}）` : '不明';
+    return `<div class="w ${cls}"><span class="lbl">${esc(period)}</span>
+        <div class="bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(pct)}" aria-label="${esc(s.name + ' ' + period)}"><div class="fill" style="width:${pct}%"></div></div>
+        <span class="pct">${esc(shown)}%</span></div>
+      <div class="d"><span class="k">リセット</span><span class="v${lim ? ' lim' : ''}">${esc(reset)}</span></div>`;
+  }
+
+  function render() {
+    if (!data) { $('list').innerHTML = `<p class="err">${esc(err || 'データがありません')}</p>`; $('upd').textContent = ''; return; }
+    const now = Math.floor(Date.now() / 1000), tz = data.tz || 'Asia/Tokyo';
+    const late = agoMin(data.updatedAt) > (data.cadenceMin || 60) + 15;
+    $('upd').textContent = err ? err : `${stamp(data.updatedAt, tz)} 更新${late ? `（${agoMin(data.updatedAt)}分前）` : ''}`;
+    $('upd').classList.toggle('late', Boolean(err) || late);
+    $('list').innerHTML = data.services.map(s => {
+      const plan = s.plan ? `<span class="plan">${esc(PLAN[s.plan] || s.plan)}</span>` : '';
+      const head = `<div class="name"><span class="dot"></span>${esc(s.name)}${plan}</div>`;
+      const msg = s.ok ? '' : `<div class="err">取得できません：${esc(s.error || '不明')}</div>` + (s.dataAt ? `<div class="old">下は ${esc(stamp(s.dataAt, tz))} の値です</div>` : '');
+      const rows = s.windows.map(w => winHtml(s, w, tz, now)).join('');
+      const credits = s.resetCredits > 0 ? `<div class="d"><span class="k">リセット券</span><span class="v">${esc(s.resetCredits)}枚</span></div>` : '';
+      return `<section class="svc${s.ok ? '' : ' stale'}" style="--c:${COLOR[s.id] || 'var(--ink)'}">${head}${msg}${rows}${credits}</section>`;
+    }).join('');
+    $('foot').textContent = data.cadenceMin === 10 ? '使用中のため10分ごとに更新しています' : '変化がない間は1時間ごと、使い始めると10分ごとに更新します';
+  }
+
+  function renderEmpty() {
+    $('upd').textContent = '';
+    $('list').innerHTML = `<div class="empty"><p><b>まだ設定されていません。</b></p><p>ログインが終わると、非公開リポジトリの Issue に、この画面を開くための URL が届きます。その URL を開いてから「ホーム画面に追加」してください。</p></div>`;
+  }
+
+  $('reload').addEventListener('click', load);
+  addEventListener('hashchange', load);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastFetch > 30000) load(); });
+  setInterval(() => { if (document.hidden) return; if (Date.now() - lastFetch > 120000) load(); else render(); }, 30000);
+  load();
+}
+</script>
+</body>
+</html>
