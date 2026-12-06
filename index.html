@@ -100,28 +100,47 @@ button.spin{animation:spin .8s linear infinite}
     return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u(iv) }, key, b64u(ct))));
   }
 
+  // 構成（トピックと鍵の組）の目印。端末に覚える最後の値には、鍵そのものではなくこれを付ける（FNV-1a を2本、64ビット分）
+  function fingerprint(str) {
+    let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i);
+      a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x01000193) ^ (b >>> 15);
+    }
+    return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+  }
+
   async function load() {
     const cfg = readConfig();
-    if (!cfg) { loadSeq++; $('reload').classList.remove('spin'); renderEmpty(); return; } // 読み込み中のものがあっても、その結果は使わない
-    // 構成（トピックと鍵の組）が変わったら、前の構成の値は出さない
-    const id = `${cfg.t}#${cfg.k}`;
-    if (cfgT !== id) { data = null; cfgT = id; }
-    // 端末に覚えた最後の値は、同じ構成（トピックと鍵の組）のものだけ使う（以前の形式は鍵を覚えていないので使わない）
+    if (!cfg) { // 読み込み中のものがあっても、その結果は使わない。前の構成の値も消す（30秒ごとの描き直しで出さない）
+      loadSeq++; data = null; cfgT = null; err = '';
+      $('reload').classList.remove('spin'); renderEmpty(); return;
+    }
+    // 構成（トピックと鍵の組）が変わったら、前の構成の値は出さない（読み込みが終わるまで「読み込み中」にする）
+    const id = fingerprint(`${cfg.t}#${cfg.k}`);
+    if (cfgT !== id) { data = null; cfgT = id; err = ''; $('list').innerHTML = ''; $('upd').textContent = '読み込み中…'; $('upd').classList.remove('late'); }
+    // 端末に覚えた最後の値は、同じ構成のものだけ使う（以前の形式は構成の目印が無いので使わない）
     const cached = () => { try { const c = JSON.parse(localStorage.getItem('ub-last') || 'null'); return c && c.id === id ? c.data : null; } catch { return null; } };
     const seq = ++loadSeq;
     lastFetch = Date.now();
     $('reload').classList.add('spin');
     let got = null, empty = false, failure = '';
+    // 20秒で打ち切る（AbortSignal.timeout が無い古い Safari でも効くように、タイマーで止める）
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 20000) : null;
     try {
-      const res = await fetch(`${NTFY}/${encodeURIComponent(cfg.t)}/json?poll=1&since=latest`, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
+      const res = await fetch(`${NTFY}/${encodeURIComponent(cfg.t)}/json?poll=1&since=latest`, { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
       if (!res.ok) throw new Error(`読み込みに失敗（${res.status}）`);
-      const msgs = (await res.text()).trim().split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(m => m && m.event === 'message');
+      const body = await res.text();
+      clearTimeout(timer);
+      const msgs = body.trim().split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(m => m && m.event === 'message');
       if (msgs.length) {
         const d = await decrypt(msgs[msgs.length - 1].message, cfg.k);
         if (!d || !Array.isArray(d.services) || typeof d.updatedAt !== 'number') throw new Error('データの形式が違います');
         got = d;
       } else empty = true;
     } catch (e) {
+      clearTimeout(timer);
       // 画面に出す理由は日本語だけ（ブラウザーの英語の文面は出さない）
       failure = e.name === 'OperationError' ? '鍵が合いません'
         : e.name === 'TimeoutError' || e.name === 'AbortError' ? '時間切れになりました（電波を確かめてください）'
@@ -137,7 +156,7 @@ button.spin{animation:spin .8s linear infinite}
       // 手元の値より古いデータでは戻さない
       if (!data || !(got.updatedAt < data.updatedAt)) {
         data = got;
-        try { localStorage.setItem('ub-last', JSON.stringify({ t: cfg.t, id, data })); } catch {}
+        try { localStorage.setItem('ub-last', JSON.stringify({ id, data })); } catch {}
       }
       err = '';
     } else if (empty) {
@@ -191,6 +210,7 @@ button.spin{animation:spin .8s linear infinite}
   }
 
   function render() {
+    if (!cfgT) { renderEmpty(); return; } // 鍵が無い（設定が消えた）
     if (!data) { $('list').innerHTML = `<p class="err">${esc(err || 'データがありません')}</p>`; $('upd').textContent = ''; return; }
     const now = Math.floor(Date.now() / 1000), tz = data.tz || 'Asia/Tokyo';
     const ago = agoMin(data.updatedAt);
