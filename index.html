@@ -128,7 +128,11 @@ button.spin{animation:spin .8s linear infinite}
       }
     } catch (e) {
       if (!data) data = cached();
-      err = e.name === 'OperationError' ? '鍵が合いません' : e.message;
+      // 画面に出す理由は日本語だけ（ブラウザーの英語の文面は出さない）
+      err = e.name === 'OperationError' ? '鍵が合いません'
+        : e.name === 'TypeError' ? '通信できません（電波を確かめてください）'
+        : e.name === 'SyntaxError' ? 'データの形式が違います'
+        : /[ぁ-んァ-ヶ一-龠]/.test(e.message) ? e.message : '読み込みに失敗しました';
     }
     $('reload').classList.remove('spin');
     render();
