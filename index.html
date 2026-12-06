@@ -76,7 +76,7 @@ button.spin{animation:spin .8s linear infinite}
 {
   const NTFY = 'https://ntfy.sh';
   const COLOR = { claude: 'var(--claude)', codex: 'var(--codex)' };
-  const PERIOD = { five_hour: '5時間', seven_day: '1週間' };
+  const PERIOD = { five_hour: '5時間', seven_day: '1週間', unknown: '不明' };
   const PLAN = { free: 'Free', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', team: 'Team', business: 'Business', enterprise: 'Enterprise', edu: 'Edu' };
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -102,12 +102,12 @@ button.spin{animation:spin .8s linear infinite}
 
   async function load() {
     const cfg = readConfig();
-    if (!cfg) { renderEmpty(); return; }
+    if (!cfg) { loadSeq++; $('reload').classList.remove('spin'); renderEmpty(); return; } // 読み込み中のものがあっても、その結果は使わない
     // 構成（トピックと鍵の組）が変わったら、前の構成の値は出さない
     const id = `${cfg.t}#${cfg.k}`;
     if (cfgT !== id) { data = null; cfgT = id; }
-    // 端末に覚えた最後の値は、同じ構成のものだけ使う（以前の形式はトピックだけを覚えていた）
-    const cached = () => { try { const c = JSON.parse(localStorage.getItem('ub-last') || 'null'); return c && (c.id ? c.id === id : c.t === cfg.t) ? c.data : null; } catch { return null; } };
+    // 端末に覚えた最後の値は、同じ構成（トピックと鍵の組）のものだけ使う（以前の形式は鍵を覚えていないので使わない）
+    const cached = () => { try { const c = JSON.parse(localStorage.getItem('ub-last') || 'null'); return c && c.id === id ? c.data : null; } catch { return null; } };
     const seq = ++loadSeq;
     lastFetch = Date.now();
     $('reload').classList.add('spin');
@@ -210,7 +210,7 @@ button.spin{animation:spin .8s linear infinite}
       // 止めている間・更新が止まっている間・取れなかったサービスは、回復の予定時刻を過ぎても「回復済み」とは言い切らない
       const rows = s.windows.map(w => winHtml(s, w, tz, now, late || paused || !s.ok)).join('');
       // 5時間枠・週枠が応答に無く、古い値も出せない（回復時刻を過ぎた）ときは、黙って消さずに一言出す
-      const gone = s.ok ? (s.missingIds || []).filter(id => !s.windows.some(w => w.id === id)).map(id => s.missing[(s.missingIds || []).indexOf(id)]) : [];
+      const gone = s.ok ? (s.missingIds || []).filter(id => !s.windows.some(w => w.id === id)).map(id => (s.missing || [])[(s.missingIds || []).indexOf(id)] || id) : [];
       const miss = gone.length ? `<div class="old">${esc(gone.join('・'))}枠が応答にありません</div>` : '';
       const credits = s.resetCredits > 0 ? `<div class="d"><span class="k">リセット券</span><span class="v">${esc(s.resetCredits)}枚</span></div>` : '';
       return `<section class="svc${s.ok ? '' : ' stale'}" style="--c:${COLOR[s.id] || 'var(--ink)'}">${head}${msg}${rows}${miss}${credits}</section>`;
