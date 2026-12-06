@@ -80,7 +80,7 @@ button.spin{animation:spin .8s linear infinite}
   const PLAN = { free: 'Free', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', team: 'Team', business: 'Business', enterprise: 'Enterprise', edu: 'Edu' };
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let data = null, lastFetch = 0, err = '', cfgT = null;
+  let data = null, lastFetch = 0, err = '', cfgT = null, loadSeq = 0;
 
   // 設定は URL の # に入る（#t=データ用トピック&k=鍵）。ホーム画面から開いたときのために端末にも覚えておく
   function readConfig() {
@@ -103,38 +103,47 @@ button.spin{animation:spin .8s linear infinite}
   async function load() {
     const cfg = readConfig();
     if (!cfg) { renderEmpty(); return; }
-    if (cfgT !== cfg.t) { data = null; cfgT = cfg.t; } // 鍵とトピックが変わったら、前の構成の値は出さない
-    // 端末に覚えた最後の値は、同じトピックのものだけ使う
-    const cached = () => { try { const c = JSON.parse(localStorage.getItem('ub-last') || 'null'); return c && c.t ? (c.t === cfg.t ? c.data : null) : null; } catch { return null; } };
+    // 構成（トピックと鍵の組）が変わったら、前の構成の値は出さない
+    const id = `${cfg.t}#${cfg.k}`;
+    if (cfgT !== id) { data = null; cfgT = id; }
+    // 端末に覚えた最後の値は、同じ構成のものだけ使う（以前の形式はトピックだけを覚えていた）
+    const cached = () => { try { const c = JSON.parse(localStorage.getItem('ub-last') || 'null'); return c && (c.id ? c.id === id : c.t === cfg.t) ? c.data : null; } catch { return null; } };
+    const seq = ++loadSeq;
     lastFetch = Date.now();
     $('reload').classList.add('spin');
+    let got = null, empty = false, failure = '';
     try {
-      const res = await fetch(`${NTFY}/${encodeURIComponent(cfg.t)}/json?poll=1&since=latest`, { cache: 'no-store' });
+      const res = await fetch(`${NTFY}/${encodeURIComponent(cfg.t)}/json?poll=1&since=latest`, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
       if (!res.ok) throw new Error(`読み込みに失敗（${res.status}）`);
       const msgs = (await res.text()).trim().split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(m => m && m.event === 'message');
-      if (!data) data = cached();
       if (msgs.length) {
         const d = await decrypt(msgs[msgs.length - 1].message, cfg.k);
         if (!d || !Array.isArray(d.services) || typeof d.updatedAt !== 'number') throw new Error('データの形式が違います');
-        // 手元の値より古いデータでは戻さない
-        if (!data || !(d.updatedAt < data.updatedAt)) {
-          data = d;
-          try { localStorage.setItem('ub-last', JSON.stringify({ t: cfg.t, data })); } catch {}
-        }
-        err = '';
-      } else {
-        // 中継先には最後のデータが12時間しか残らない。それより長く止まっていたら、端末に覚えた最後の値を出す（「止まっています」の帯が付く）
-        err = data ? '' : 'データがまだ届いていません';
-      }
+        got = d;
+      } else empty = true;
     } catch (e) {
-      if (!data) data = cached();
       // 画面に出す理由は日本語だけ（ブラウザーの英語の文面は出さない）
-      err = e.name === 'OperationError' ? '鍵が合いません'
+      failure = e.name === 'OperationError' ? '鍵が合いません'
+        : e.name === 'TimeoutError' || e.name === 'AbortError' ? '時間切れになりました（電波を確かめてください）'
         : e.name === 'TypeError' ? '通信できません（電波を確かめてください）'
         : e.name === 'SyntaxError' ? 'データの形式が違います'
         : /[ぁ-んァ-ヶ一-龠]/.test(e.message) ? e.message : '読み込みに失敗しました';
     }
+    // あとから始めた読み込みがある（構成が変わった・読み直した）なら、この古い結果は使わない
+    if (seq !== loadSeq) return;
     $('reload').classList.remove('spin');
+    if (!data) data = cached();
+    if (got) {
+      // 手元の値より古いデータでは戻さない
+      if (!data || !(got.updatedAt < data.updatedAt)) {
+        data = got;
+        try { localStorage.setItem('ub-last', JSON.stringify({ t: cfg.t, id, data })); } catch {}
+      }
+      err = '';
+    } else if (empty) {
+      // 中継先には最後のデータが12時間しか残らない。それより長く止まっていたら、端末に覚えた最後の値を出す（「止まっています」の帯が付く）
+      err = data ? '' : 'データがまだ届いていません';
+    } else err = failure;
     render();
   }
 
@@ -198,7 +207,8 @@ button.spin{animation:spin .8s linear infinite}
       const plan = s.plan ? `<span class="plan">${esc(PLAN[s.plan] || s.plan)}</span>` : '';
       const head = `<div class="name"><span class="dot"></span>${esc(s.name)}${plan}</div>`;
       const msg = s.ok ? '' : `<div class="err">取得できません：${esc(s.error || '不明')}</div>` + (s.dataAt ? `<div class="old">下は ${esc(stamp(s.dataAt, tz))} の値です</div>` : '');
-      const rows = s.windows.map(w => winHtml(s, w, tz, now, late || !s.ok)).join('');
+      // 止めている間・更新が止まっている間・取れなかったサービスは、回復の予定時刻を過ぎても「回復済み」とは言い切らない
+      const rows = s.windows.map(w => winHtml(s, w, tz, now, late || paused || !s.ok)).join('');
       // 5時間枠・週枠が応答に無く、古い値も出せない（回復時刻を過ぎた）ときは、黙って消さずに一言出す
       const gone = s.ok ? (s.missingIds || []).filter(id => !s.windows.some(w => w.id === id)).map(id => s.missing[(s.missingIds || []).indexOf(id)]) : [];
       const miss = gone.length ? `<div class="old">${esc(gone.join('・'))}枠が応答にありません</div>` : '';
