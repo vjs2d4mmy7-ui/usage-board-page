@@ -7,75 +7,113 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AIの使用量">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0e0f11">
+<meta name="theme-color" content="#000000">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>AIの使用量</title>
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%231c1d20'/%3E%3Ccircle cx='38' cy='62' r='9' fill='%23e8875f'/%3E%3Crect x='58' y='56' width='92' height='12' rx='6' fill='%233a3b40'/%3E%3Crect x='58' y='56' width='60' height='12' rx='6' fill='%233ddc84'/%3E%3Ccircle cx='38' cy='118' r='9' fill='%237b8cff'/%3E%3Crect x='58' y='112' width='92' height='12' rx='6' fill='%233a3b40'/%3E%3Crect x='58' y='112' width='30' height='12' rx='6' fill='%233ddc84'/%3E%3C/svg%3E">
 <style>
-/* VOICE: 参考画像1枚目の縦リスト。暗い板の上に、サービスごとの枠を静かに並べる
-   IDEA: 小さな計器の一覧。名前と色ドット、期間・バー・％、その下にリセット日時と残り時間
-   PICTURE: 横いっぱいの細いバー（緑→80%で琥珀→95%で赤）
-   COLOUR/TYPE: 地 #0e0f11、板 #1c1d20、文字は白と灰。端末の日本語書体、数字は等幅
-   LAYOUT: 1列。上に「AIの使用量」と更新時刻、下へ Claude → Codex */
-:root{color-scheme:dark;--bg:#0e0f11;--panel:#1c1d20;--edge:#2c2d31;--ink:#eeeeef;--mute:#9a9ba1;--track:#3a3b40;
-  --ok:#3ddc84;--warn:#f5b83d;--bad:#ff5f57;--claude:#e8875f;--codex:#7b8cff}
+/* VOICE: 夜の計器盤。黒い地に、サービスの色でうっすら光るカードを2枚だけ置く
+   IDEA: 配電盤の導線図。上の「更新」の節から、灰色の導線が Claude と Codex のカードへ分かれる
+   PICTURE: 導線そのものは光らない。更新が届いている間だけ、小さな光が導線を下り、カードの縁をゆっくり一周する
+   COLOUR: 地は黒（有機ELで電池に優しい）。Claude は橙、Codex は青緑。使用率は80%で黄、95%で赤
+   TYPE: 端末の日本語書体。数字は等幅
+   LAYOUT: 上に題と読み直し、中央に「更新」の節、その下にカードを横に2枚（とても狭い画面では縦に並べる） */
+:root{color-scheme:dark;--bg:#000;--card:#0b0b0d;--edge:#2a2b30;--wire:#34353b;--ink:#f3f3f5;--soft:#c8c9ce;--mute:#8d8e95;--track:#222327;
+  --ok:#3ddc84;--warn:#ffcf3f;--bad:#ff5256}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
-  padding:max(14px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
-  -webkit-text-size-adjust:100%;overflow-x:clip}
-.panel{max-width:520px;margin:0 auto;background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:12px 14px 8px}
-header{display:flex;align-items:center;gap:10px;margin-bottom:6px}
-h1{font-size:18px;line-height:1.2;margin:0;font-weight:700;white-space:nowrap}
-.upd{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.upd.late{color:var(--warn)}
+  padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+  -webkit-text-size-adjust:100%;overflow-x:clip;min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
+/* 1画面: 上から題・導線図、注記は画面の下。画面が縦に長いほど導線を長くする */
+.wrap{flex:1;display:flex;flex-direction:column;width:100%;max-width:560px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+h1{font-size:26px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
 button{margin-left:auto;font:inherit;font-size:20px;line-height:1;color:var(--mute);background:none;border:0;border-radius:10px;min-width:44px;min-height:44px;cursor:pointer}
-button:focus-visible{outline:2px solid var(--codex)}
+button:focus-visible{outline:2px solid #3fc8d4}
 button.spin{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.svc{padding:10px 0 8px}
-.svc+.svc{border-top:1px solid var(--edge)}
-.name{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:700}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
-.plan{margin-left:auto;font-size:14px;font-weight:500;color:var(--mute)}
-.w{display:grid;grid-template-columns:40px minmax(0,1fr) 50px;column-gap:10px;align-items:center;margin-top:8px}
-.lbl{font-size:14px;color:var(--ink)}
-.sub{font-size:13px;color:var(--mute);margin-top:8px}
-.sub+.w{margin-top:2px}
-.bar{height:8px;border-radius:4px;background:var(--track);overflow:hidden}
-.fill{height:100%;border-radius:4px;background:var(--ok);transition:width .5s ease}
-.pct{text-align:right;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.banner{margin:0 0 12px;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,207,63,.3);background:rgba(255,207,63,.08);color:var(--warn);font-size:14px}
+.banner:empty{display:none}
+/* 導線図: 線（svg）と光（.sparks）は、節とカードの位置から描く */
+.map{position:relative;padding-top:10px;margin:clamp(4px,3svh,32px) 0 auto}
+.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.wires path{fill:none;stroke:var(--wire);stroke-width:1.25;stroke-linejoin:round}
+.wires path.route{stroke:none}
+.sparks{position:absolute;inset:0;pointer-events:none;z-index:2}
+.hub{position:relative;z-index:1;width:max-content;max-width:100%;margin:0 auto;padding:9px 18px 10px;border:1px solid var(--edge);border-radius:14px;
+  background:linear-gradient(180deg,#16161a,#0b0b0d);text-align:center}
+.hub .row{display:flex;align-items:center;justify-content:center;gap:8px}
+.led{width:8px;height:8px;border-radius:50%;background:#55565c;flex:none}
+.map.live .led{background:var(--ok);box-shadow:0 0 7px 1px rgba(61,220,132,.65)}
+.map.late .led{background:var(--warn);box-shadow:0 0 7px 1px rgba(255,207,63,.55)}
+.upd{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;text-wrap:balance}
+.upd.late{color:var(--warn)}
+.next{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;margin-top:1px}
+.next:empty{display:none}
+.cards{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:12px;margin-top:clamp(56px,11svh,110px)}
+.map.bare .hub,.map.bare .wires,.map.bare .sparks{display:none}
+.map.bare .cards{display:block;margin-top:0}
+/* カード: サービスの色（--c、rgb は --cr）の縁と、ごく弱い光 */
+.svc{position:relative;z-index:1;border-radius:16px;padding:14px 14px 16px;border:1px solid rgba(var(--cr),.45);
+  background:linear-gradient(180deg,rgba(var(--cr),.11),rgba(var(--cr),.025) 55%) var(--card);
+  box-shadow:0 0 22px -8px rgba(var(--cr),.55),inset 0 1px 0 rgba(255,255,255,.05)}
+.svc.stale{border-color:rgba(var(--cr),.22);box-shadow:none}
+.name{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;line-height:1.3}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 8px rgba(var(--cr),.85);flex:none}
+.plan{margin-left:auto;font-size:13px;font-weight:500;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"lbl pct" "bar bar";align-items:baseline;column-gap:6px;margin-top:20px}
+.lbl{grid-area:lbl;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pct{grid-area:pct;text-align:right;font-weight:700;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{grid-area:bar;height:8px;margin-top:8px;border-radius:4px;background:var(--track);overflow:hidden}
+.fill{height:100%;border-radius:4px;background:var(--c);transition:width .5s ease}
 .lv80 .fill{background:var(--warn)}.lv80 .pct{color:var(--warn)}
 .lv95 .fill{background:var(--bad)}.lv95 .pct{color:var(--bad)}
-.d{display:grid;grid-template-columns:40px 66px minmax(0,1fr);column-gap:10px;font-size:13px;margin-top:3px;font-variant-numeric:tabular-nums}
-.d .k{grid-column:2;color:var(--mute);white-space:nowrap}
-.d .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.d .v.lim{color:var(--bad)}
-.err{color:var(--bad);font-size:14px;margin-top:6px}
-.old{color:var(--mute);font-size:13px;margin-top:2px}
+.d{font-size:13px;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
+.d.rest{font-size:15px;color:var(--soft);margin-top:8px}
+.d.lim{color:var(--bad)}
+.d.at{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:13px;color:var(--mute);margin-top:20px;overflow-wrap:anywhere}
+.sub+.w{margin-top:2px}
+.err{color:var(--bad);font-size:14px;margin-top:8px}
+.old{color:var(--mute);font-size:13px;margin-top:4px}
 .stale .w,.stale .d,.w.old,.d.old{opacity:.45}
-.banner{margin:4px 0 2px;padding:8px 10px;border-radius:10px;background:rgba(245,184,61,.14);color:var(--warn);font-size:14px}
-.foot{color:var(--mute);font-size:12px;text-align:center;margin:10px auto 0;max-width:520px}
+/* 流れる光: 本体と、少し遅れて続く3つの尾。位置は transform だけで動かす（描き直しが少なく、電池に優しい） */
+.spark{--s:7px;--a:1;position:absolute;left:0;top:0;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);border-radius:50%;opacity:0;
+  will-change:transform,opacity;background:radial-gradient(circle,#fff 0 26%,rgba(var(--cr),.95) 46%,rgba(var(--cr),0) 72%);box-shadow:0 0 8px 2px rgba(var(--cr),.42)}
+.spark.t1{--s:5px;--a:.5}.spark.t2{--s:4px;--a:.3}.spark.t3{--s:3px;--a:.18}
+.spark.t1,.spark.t2,.spark.t3{background:radial-gradient(circle,rgba(var(--cr),var(--a)) 0 40%,rgba(var(--cr),0) 75%);box-shadow:none}
+.foot{color:var(--mute);font-size:13px;text-align:center;margin:18px 0 0}
 .empty p{margin:.5em 0;font-size:15px}
-@media (max-width:359px){.d .v{white-space:normal}.d{grid-template-columns:40px 58px minmax(0,1fr)}}
-@media (prefers-reduced-motion:reduce){.fill{transition:none}button.spin{animation:none}}
+@media (max-width:339px){.cards{grid-template-columns:minmax(0,1fr);gap:28px}}
+@media (prefers-reduced-motion:reduce){.fill{transition:none}button.spin{animation:none}.sparks{display:none}}
 </style>
 </head>
 <body>
-<div class="panel">
+<div class="wrap">
   <header>
     <h1>AIの使用量</h1>
-    <span class="upd" id="upd">読み込み中…</span>
     <button id="reload" type="button" aria-label="今すぐ読み込み直す">⟳</button>
   </header>
-  <div id="list" aria-live="polite"></div>
+  <div class="banner" id="banner"></div>
+  <div class="map" id="map">
+    <svg class="wires" id="wires" aria-hidden="true"></svg>
+    <div class="hub" id="hub">
+      <div class="row"><span class="led"></span><span class="upd" id="upd">読み込み中…</span></div>
+      <div class="next" id="next"></div>
+    </div>
+    <div class="cards" id="list" aria-live="polite"></div>
+    <div class="sparks" id="sparks" aria-hidden="true"></div>
+  </div>
+  <p class="foot" id="foot"></p>
 </div>
-<p class="foot" id="foot"></p>
 <script>
 {
   const NTFY = 'https://ntfy.sh';
-  const COLOR = { claude: 'var(--claude)', codex: 'var(--codex)' };
+  // サービスの色（そのままの色と、rgba() で薄めるための rgb）
+  const COLOR = { claude: ['#e3855e', '227,133,94'], codex: ['#3fc8d4', '63,200,212'] };
+  const NO_COLOR = ['#c8c9ce', '200,201,206'];
   const PERIOD = { five_hour: '5時間', seven_day: '1週間', unknown: '不明' };
   const PLAN = { free: 'Free', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', team: 'Team', business: 'Business', enterprise: 'Enterprise', edu: 'Edu' };
   const $ = id => document.getElementById(id);
@@ -110,6 +148,13 @@ button.spin{animation:spin .8s linear infinite}
     return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
   }
 
+  // 表示を空にする（構成が変わった・設定が消えたとき）
+  function clearView(updText) {
+    $('banner').innerHTML = ''; $('list').innerHTML = ''; $('next').textContent = '';
+    $('upd').textContent = updText; $('upd').classList.remove('late');
+    $('map').classList.remove('live', 'late');
+  }
+
   async function load() {
     const cfg = readConfig();
     if (!cfg) { // 読み込み中のものがあっても、その結果は使わない。前の構成の値も消す（30秒ごとの描き直しで出さない）
@@ -118,7 +163,7 @@ button.spin{animation:spin .8s linear infinite}
     }
     // 構成（トピックと鍵の組）が変わったら、前の構成の値は出さない（読み込みが終わるまで「読み込み中」にする）
     const id = fingerprint(`${cfg.t}#${cfg.k}`);
-    if (cfgT !== id) { data = null; cfgT = id; err = ''; $('list').innerHTML = ''; $('upd').textContent = '読み込み中…'; $('upd').classList.remove('late'); }
+    if (cfgT !== id) { data = null; cfgT = id; err = ''; clearView('読み込み中…'); $('map').classList.remove('bare'); wire(); }
     // 端末に覚えた最後の値は、同じ構成のものだけ使う（以前の形式は構成の目印が無いので使わない）
     const cached = () => { try { const c = JSON.parse(localStorage.getItem('ub-last') || 'null'); return c && c.id === id ? c.data : null; } catch { return null; } };
     const seq = ++loadSeq;
@@ -173,6 +218,7 @@ button.spin{animation:spin .8s linear infinite}
     return o;
   }
   const stamp = (ts, tz) => { const p = parts(ts, tz); return `${p.month}/${p.day} ${Number(p.hour)}:${pad(p.minute)}`; };
+  const clock = (ts, tz) => { const p = parts(ts, tz); return `${Number(p.hour)}:${pad(p.minute)}`; };
   function left(sec) {
     if (sec <= 0) return '回復済み';
     const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
@@ -191,7 +237,7 @@ button.spin{animation:spin .8s linear infinite}
     const pct = Math.max(0, Math.min(100, w.usedPct));
     const lim = w.limited || pct >= 100;
     const cls = pct >= 95 || lim ? 'lv95' : pct >= 80 ? 'lv80' : '';
-    // 左の列には期間だけ（5時間・1週間）。別枠（Codex のモデル別など）や長い名前は、その上に1行で出す
+    // 左には期間だけ（5時間・1週間）。別枠（Codex のモデル別など）や長い名前は、その上に1行で出す
     const base = String(w.id).split(':').pop(), label = String(w.label || '');
     const short = PERIOD[base] || (base.startsWith('seven_day') ? '1週間' : base.startsWith('five_hour') ? '5時間' : '');
     const period = short || (label.length <= 4 ? label : '');
@@ -199,31 +245,45 @@ button.spin{animation:spin .8s linear infinite}
     // 切り捨てて出す（79.6% を「80%」と出すと、色と通知が80%の扱いになっていないのと食い違う）
     const shown = pct > 0 && pct < 1 ? '<1' : Math.floor(pct);
     // 古い値のときは、回復の予定時刻を過ぎても「回復済み」とは言い切らない
-    const rest = w.resetsAt - now <= 0 && (unsure || w.stale) ? '予定を過ぎました・未確認' : left(w.resetsAt - now);
-    const reset = w.resetsAt ? `${stamp(w.resetsAt, tz)}（${rest}）` : '不明';
+    const rest = !w.resetsAt ? 'リセット 不明'
+      : w.resetsAt - now <= 0 && (unsure || w.stale) ? '予定を過ぎました・未確認' : left(w.resetsAt - now);
+    const at = w.resetsAt ? `<div class="d at${w.stale ? ' old' : ''}">${esc(stamp(w.resetsAt, tz))} に回復</div>` : '';
     const old = w.stale ? ' old' : '';
-    const note = w.stale && w.dataAt ? `<div class="d"><span class="k">前回の値</span><span class="v">${esc(stamp(w.dataAt, tz))} 時点</span></div>` : '';
-    return `${sub ? `<div class="sub">${esc(sub)}</div>` : ''}<div class="w ${cls}${old}"><span class="lbl">${esc(period)}</span>
-        <div class="bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(pct)}" aria-label="${esc(s.name + ' ' + (sub || period))}"><div class="fill" style="width:${pct}%"></div></div>
-        <span class="pct">${esc(shown)}%</span></div>
-      <div class="d${old}"><span class="k">リセット</span><span class="v${lim ? ' lim' : ''}">${esc(reset)}</span></div>${note}`;
+    const note = w.stale && w.dataAt ? `<div class="d">前回の値 ${esc(stamp(w.dataAt, tz))} 時点</div>` : '';
+    // 別枠の名前の末尾の期間（左に出す）は、上の行では省く
+    return `${sub ? `<div class="sub">${esc(sub.replace(/\s*(5時間|週間)$/, '') || sub)}</div>` : ''}<div class="w ${cls}${old}"><span class="lbl">${esc(period)}</span><span class="pct">${esc(shown)}%</span>
+        <div class="bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(pct)}" aria-label="${esc(s.name + ' ' + (sub || period))}"><div class="fill" style="width:${pct}%"></div></div></div>
+      <div class="d rest${old}${lim ? ' lim' : ''}">${esc(rest)}</div>${at}${note}`;
   }
 
   function render() {
     if (!cfgT) { renderEmpty(); return; } // 鍵が無い（設定が消えた）
-    if (!data) { $('list').innerHTML = `<p class="err">${esc(err || 'データがありません')}</p>`; $('upd').textContent = ''; return; }
+    const map = $('map');
+    if (!data) {
+      clearView(''); map.classList.add('bare');
+      $('list').innerHTML = `<p class="err">${esc(err || 'データがありません')}</p>`; wire(); return;
+    }
+    map.classList.remove('bare');
     const now = Math.floor(Date.now() / 1000), tz = data.tz || 'Asia/Tokyo';
     const ago = agoMin(data.updatedAt);
     const paused = data.pausedUntil > now;
     // 次に来るはずの更新から15分（＋実行の1分）過ぎても来なければ「止まっています」
-    const late = !paused && now > nextSlot(data.updatedAt, tz) + 16 * 60;
+    const slot = nextSlot(data.updatedAt, tz);
+    const late = !paused && now > slot + 16 * 60;
     const agoText = ago >= 120 ? `${Math.floor(ago / 60)}時間` : `${ago}分`;
     $('upd').textContent = err ? err : `${stamp(data.updatedAt, tz)} 更新${late ? `（${agoText}前）` : ''}`;
     $('upd').classList.toggle('late', Boolean(err) || late);
-    const banner = paused
-      ? `<div class="banner">今月の Actions の上限に達したため、収集を止めています。${esc(stamp(data.pausedUntil, tz))} に再開します</div>`
-      : late ? `<div class="banner">更新が止まっています（最後の更新から${esc(agoText)}）。下は古い値です</div>` : '';
-    $('list').innerHTML = banner + data.services.map(s => {
+    // 光が流れるのは、更新が届いている間だけ（止めている・止まっている・読めないときは流さない）
+    const live = !err && !late && !paused;
+    map.classList.toggle('live', live);
+    map.classList.toggle('late', !paused && (late || Boolean(err)));
+    $('next').textContent = live ? (now >= slot ? 'まもなく次の更新' : `次は ${clock(slot, tz)} ごろ`) : '';
+    $('banner').innerHTML = paused
+      ? `今月の Actions の上限に達したため、収集を止めています。${esc(stamp(data.pausedUntil, tz))} に再開します`
+      : late ? `更新が止まっています（最後の更新から${esc(agoText)}）。下は古い値です` : '';
+    $('list').style.setProperty('--n', Math.min(2, data.services.length) || 1);
+    $('list').innerHTML = data.services.map(s => {
+      const [c, cr] = COLOR[s.id] || NO_COLOR;
       const plan = s.plan ? `<span class="plan">${esc(PLAN[s.plan] || s.plan)}</span>` : '';
       const head = `<div class="name"><span class="dot"></span>${esc(s.name)}${plan}</div>`;
       const msg = s.ok ? '' : `<div class="err">取得できません：${esc(s.error || '不明')}</div>` + (s.dataAt ? `<div class="old">下は ${esc(stamp(s.dataAt, tz))} の値です</div>` : '');
@@ -232,19 +292,80 @@ button.spin{animation:spin .8s linear infinite}
       // 5時間枠・週枠が応答に無く、古い値も出せない（回復時刻を過ぎた）ときは、黙って消さずに一言出す
       const gone = s.ok ? (s.missingIds || []).filter(id => !s.windows.some(w => w.id === id)).map(id => (s.missing || [])[(s.missingIds || []).indexOf(id)] || id) : [];
       const miss = gone.length ? `<div class="old">${esc(gone.join('・'))}枠が応答にありません</div>` : '';
-      const credits = s.resetCredits > 0 ? `<div class="d"><span class="k">リセット券</span><span class="v">${esc(s.resetCredits)}枚</span></div>` : '';
-      return `<section class="svc${s.ok ? '' : ' stale'}" style="--c:${COLOR[s.id] || 'var(--ink)'}">${head}${msg}${rows}${miss}${credits}</section>`;
+      const credits = s.resetCredits > 0 ? `<div class="d">リセット券 ${esc(s.resetCredits)}枚</div>` : '';
+      return `<section class="svc${s.ok ? '' : ' stale'}" style="--c:${c};--cr:${cr}">${head}${msg}${rows}${miss}${credits}</section>`;
     }).join('');
     $('foot').textContent = paused ? '' : '10分ごとに更新しています（0時〜6時は1時間ごと）';
+    wire();
   }
 
   function renderEmpty() {
-    $('upd').textContent = '';
+    clearView(''); $('map').classList.add('bare'); $('foot').textContent = '';
     $('list').innerHTML = `<div class="empty"><p><b>このブラウザには、画面を開くための鍵がありません。</b></p><p>ホーム画面の「AIの使用量」から開いてください（通知から開くと、鍵の無いブラウザで開くことがあります）。</p><p>初めてのときは、ログインが終わったときに非公開リポジトリの Issue に届く URL を Safari で開いてから「ホーム画面に追加」してください。</p></div>`;
+    wire();
+  }
+
+  // 導線（「更新」の節 → 各カードの上の辺の中央）と、そこを流れる光。
+  // 光は導線を下ってカードの縁を一周し、少し休んでからまた流れる。同じ形のままなら作り直さない（30秒ごとの描き直しで途切れない）
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const SPEED = 70, REST = 2500, RADIUS = 16; // 光の速さ（px/秒）、一周のあとの休み（ミリ秒）、カードの角の丸み
+  let wireKey = '';
+  function wire() {
+    const map = $('map'), svg = $('wires'), layer = $('sparks');
+    const cards = map.classList.contains('bare') ? [] : [...$('list').querySelectorAll('.svc')];
+    const still = !document.body.animate || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const box = map.getBoundingClientRect();
+    const rect = el => { const b = el.getBoundingClientRect(); return { l: b.left - box.left, t: b.top - box.top, r: b.right - box.left, b: b.bottom - box.top }; };
+    const R = cards.map(rect), H = rect($('hub'));
+    const n1 = v => Math.round(v * 2) / 2;
+    const lines = [], routes = [];
+    if (R.length) {
+      const top0 = Math.min(...R.map(c => c.t)), hx = n1((H.l + H.r) / 2), bus = n1((H.b + top0) / 2);
+      R.forEach((c, i) => {
+        const x = n1((c.l + c.r) / 2), t = n1(c.t + .5), b = n1(c.b - .5), l = n1(c.l + .5), r = n1(c.r - .5), k = RADIUS;
+        // 同じ段のカードは「更新」から枝分かれ。縦に並んだ（狭い画面の）ときは、上のカードの下の辺から
+        const line = c.t - top0 < 2 ? `M${hx} ${n1(H.b)}V${bus}H${x}V${n1(c.t)}` : `M${x} ${n1(R[i - 1].b)}V${n1(c.t)}`;
+        // 左のカードは左回り、右のカードは右回り（左右対称にする）
+        const loop = x < hx
+          ? `V${t}H${l + k}A${k} ${k} 0 0 0 ${l} ${t + k}V${b - k}A${k} ${k} 0 0 0 ${l + k} ${b}H${r - k}A${k} ${k} 0 0 0 ${r} ${b - k}V${t + k}A${k} ${k} 0 0 0 ${r - k} ${t}H${x}`
+          : `V${t}H${r - k}A${k} ${k} 0 0 1 ${r} ${t + k}V${b - k}A${k} ${k} 0 0 1 ${r - k} ${b}H${l + k}A${k} ${k} 0 0 1 ${l} ${b - k}V${t + k}A${k} ${k} 0 0 1 ${l + k} ${t}H${x}`;
+        lines.push(line);
+        routes.push(!still && map.classList.contains('live') && !cards[i].classList.contains('stale') ? line + loop : '');
+      });
+    }
+    const key = JSON.stringify([lines, routes, cards.map(c => c.style.getPropertyValue('--cr'))]);
+    if (key === wireKey) return;
+    wireKey = key;
+    svg.setAttribute('width', Math.ceil(box.width)); svg.setAttribute('height', Math.ceil(box.height));
+    svg.innerHTML = lines.map(d => `<path d="${d}"/>`).join('');
+    layer.textContent = '';
+    routes.forEach((d, i) => {
+      if (!d) return;
+      const p = document.createElementNS(SVGNS, 'path');
+      p.setAttribute('d', d); p.setAttribute('class', 'route'); svg.appendChild(p);
+      const len = p.getTotalLength(), travel = len / SPEED * 1000, total = travel + REST, steps = Math.max(2, Math.ceil(len / 4));
+      const frames = [];
+      for (let j = 0; j <= steps; j++) {
+        const f = j / steps, pt = p.getPointAtLength(len * f);
+        // 出るときにふわっと現れ、一周の終わりに消える
+        const op = f < .05 ? f / .05 : f > .82 ? (1 - f) / .18 : 1;
+        frames.push({ offset: f * travel / total, transform: `translate(${pt.x.toFixed(1)}px,${pt.y.toFixed(1)}px)`, opacity: Math.max(0, Math.min(1, op)) });
+      }
+      frames.push({ offset: 1, transform: frames[steps].transform, opacity: 0 });
+      const cr = cards[i].style.getPropertyValue('--cr');
+      ['', 't1', 't2', 't3'].forEach((t, k) => {
+        const s = document.createElement('span');
+        s.className = `spark ${t}`.trim(); s.style.setProperty('--cr', cr);
+        layer.appendChild(s);
+        s.animate(frames, { duration: total, delay: k * 90, iterations: Infinity });
+      });
+    });
   }
 
   $('reload').addEventListener('click', load);
   addEventListener('hashchange', load);
+  addEventListener('resize', wire);
+  if (typeof ResizeObserver === 'function') { const sizeWatch = new ResizeObserver(() => wire()); sizeWatch.observe($('map')); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastFetch > 30000) load(); });
   setInterval(() => { if (document.hidden) return; if (Date.now() - lastFetch > 120000) load(); else render(); }, 30000);
   load();
