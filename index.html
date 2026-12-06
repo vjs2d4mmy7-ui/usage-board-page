@@ -199,8 +199,11 @@ button.spin{animation:spin .8s linear infinite}
       const head = `<div class="name"><span class="dot"></span>${esc(s.name)}${plan}</div>`;
       const msg = s.ok ? '' : `<div class="err">取得できません：${esc(s.error || '不明')}</div>` + (s.dataAt ? `<div class="old">下は ${esc(stamp(s.dataAt, tz))} の値です</div>` : '');
       const rows = s.windows.map(w => winHtml(s, w, tz, now, late || !s.ok)).join('');
+      // 5時間枠・週枠が応答に無く、古い値も出せない（回復時刻を過ぎた）ときは、黙って消さずに一言出す
+      const gone = s.ok ? (s.missingIds || []).filter(id => !s.windows.some(w => w.id === id)).map(id => s.missing[(s.missingIds || []).indexOf(id)]) : [];
+      const miss = gone.length ? `<div class="old">${esc(gone.join('・'))}枠が応答にありません</div>` : '';
       const credits = s.resetCredits > 0 ? `<div class="d"><span class="k">リセット券</span><span class="v">${esc(s.resetCredits)}枚</span></div>` : '';
-      return `<section class="svc${s.ok ? '' : ' stale'}" style="--c:${COLOR[s.id] || 'var(--ink)'}">${head}${msg}${rows}${credits}</section>`;
+      return `<section class="svc${s.ok ? '' : ' stale'}" style="--c:${COLOR[s.id] || 'var(--ink)'}">${head}${msg}${rows}${miss}${credits}</section>`;
     }).join('');
     $('foot').textContent = paused ? '' : '10分ごとに更新しています（0時〜6時は1時間ごと）';
   }
