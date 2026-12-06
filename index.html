@@ -53,6 +53,7 @@ button.spin{animation:spin .8s linear infinite}
 .err{color:var(--bad);font-size:14px;margin-top:6px}
 .old{color:var(--mute);font-size:13px;margin-top:2px}
 .stale .w,.stale .d{opacity:.45}
+.banner{margin:4px 0 2px;padding:8px 10px;border-radius:10px;background:rgba(245,184,61,.14);color:var(--warn);font-size:14px}
 .foot{color:var(--mute);font-size:12px;text-align:center;margin:10px auto 0;max-width:520px}
 .empty p{margin:.5em 0;font-size:15px}
 @media (max-width:359px){.d .v{white-space:normal}.d{grid-template-columns:40px 58px minmax(0,1fr)}}
@@ -151,10 +152,16 @@ button.spin{animation:spin .8s linear infinite}
   function render() {
     if (!data) { $('list').innerHTML = `<p class="err">${esc(err || 'データがありません')}</p>`; $('upd').textContent = ''; return; }
     const now = Math.floor(Date.now() / 1000), tz = data.tz || 'Asia/Tokyo';
-    const late = agoMin(data.updatedAt) > (data.cadenceMin || 60) + 15;
-    $('upd').textContent = err ? err : `${stamp(data.updatedAt, tz)} 更新${late ? `（${agoMin(data.updatedAt)}分前）` : ''}`;
+    const ago = agoMin(data.updatedAt);
+    const paused = data.pausedUntil > now;
+    const late = !paused && ago > (data.cadenceMin || 10) + 15;
+    const agoText = ago >= 120 ? `${Math.floor(ago / 60)}時間` : `${ago}分`;
+    $('upd').textContent = err ? err : `${stamp(data.updatedAt, tz)} 更新${late ? `（${agoText}前）` : ''}`;
     $('upd').classList.toggle('late', Boolean(err) || late);
-    $('list').innerHTML = data.services.map(s => {
+    const banner = paused
+      ? `<div class="banner">今月の Actions の上限に達したため、収集を止めています。${esc(stamp(data.pausedUntil, tz))} に再開します</div>`
+      : late ? `<div class="banner">更新が止まっています（最後の更新から${esc(agoText)}）。下は古い値です</div>` : '';
+    $('list').innerHTML = banner + data.services.map(s => {
       const plan = s.plan ? `<span class="plan">${esc(PLAN[s.plan] || s.plan)}</span>` : '';
       const head = `<div class="name"><span class="dot"></span>${esc(s.name)}${plan}</div>`;
       const msg = s.ok ? '' : `<div class="err">取得できません：${esc(s.error || '不明')}</div>` + (s.dataAt ? `<div class="old">下は ${esc(stamp(s.dataAt, tz))} の値です</div>` : '');
@@ -162,7 +169,7 @@ button.spin{animation:spin .8s linear infinite}
       const credits = s.resetCredits > 0 ? `<div class="d"><span class="k">リセット券</span><span class="v">${esc(s.resetCredits)}枚</span></div>` : '';
       return `<section class="svc${s.ok ? '' : ' stale'}" style="--c:${COLOR[s.id] || 'var(--ink)'}">${head}${msg}${rows}${credits}</section>`;
     }).join('');
-    $('foot').textContent = data.cadenceMin === 10 ? '使用中のため10分ごとに更新しています' : '変化がない間は1時間ごと、使い始めると10分ごとに更新します';
+    $('foot').textContent = paused ? '' : `${data.cadenceMin || 10}分ごとに更新しています`;
   }
 
   function renderEmpty() {
