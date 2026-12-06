@@ -41,6 +41,8 @@ button.spin{animation:spin .8s linear infinite}
 .plan{margin-left:auto;font-size:14px;font-weight:500;color:var(--mute)}
 .w{display:grid;grid-template-columns:40px minmax(0,1fr) 50px;column-gap:10px;align-items:center;margin-top:8px}
 .lbl{font-size:14px;color:var(--ink)}
+.sub{font-size:13px;color:var(--mute);margin-top:8px}
+.sub+.w{margin-top:2px}
 .bar{height:8px;border-radius:4px;background:var(--track);overflow:hidden}
 .fill{height:100%;border-radius:4px;background:var(--ok);transition:width .5s ease}
 .pct{text-align:right;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
@@ -106,11 +108,16 @@ button.spin{animation:spin .8s linear infinite}
     try {
       const res = await fetch(`${NTFY}/${encodeURIComponent(cfg.t)}/json?poll=1&since=latest`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`読み込みに失敗（${res.status}）`);
-      const msgs = (await res.text()).trim().split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(m => m.event === 'message');
-      if (!msgs.length) throw new Error('データがまだ届いていません');
-      data = await decrypt(msgs[msgs.length - 1].message, cfg.k);
-      try { localStorage.setItem('ub-last', JSON.stringify(data)); } catch {}
-      err = '';
+      const msgs = (await res.text()).trim().split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(m => m && m.event === 'message');
+      if (msgs.length) {
+        data = await decrypt(msgs[msgs.length - 1].message, cfg.k);
+        try { localStorage.setItem('ub-last', JSON.stringify(data)); } catch {}
+        err = '';
+      } else {
+        // 中継先には最後のデータが12時間しか残らない。それより長く止まっていたら、端末に覚えた最後の値を出す（「止まっています」の帯が付く）
+        if (!data) try { data = JSON.parse(localStorage.getItem('ub-last') || 'null'); } catch {}
+        err = data ? '' : 'データがまだ届いていません';
+      }
     } catch (e) {
       if (!data) try { data = JSON.parse(localStorage.getItem('ub-last') || 'null'); } catch {}
       err = e.name === 'OperationError' ? '鍵が合いません' : e.message;
@@ -129,8 +136,7 @@ button.spin{animation:spin .8s linear infinite}
   function left(sec) {
     if (sec <= 0) return '回復済み';
     const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
-    if (d >= 2) return `あと${d}日`;
-    if (d === 1) return `あと1日${h}時間`;
+    if (d >= 1) return h ? `あと${d}日${h}時間` : `あと${d}日`;
     if (h) return `あと${h}時間${m}分`;
     return `あと${Math.max(1, m)}分`;
   }
@@ -140,11 +146,16 @@ button.spin{animation:spin .8s linear infinite}
     const pct = Math.max(0, Math.min(100, w.usedPct));
     const lim = w.limited || pct >= 100;
     const cls = pct >= 95 || lim ? 'lv95' : pct >= 80 ? 'lv80' : '';
-    const period = PERIOD[w.id] || w.label;
-    const shown = pct > 0 && pct < 1 ? '<1' : Math.round(pct);
+    // 左の列には期間だけ（5時間・1週間）。別枠（Codex のモデル別など）や長い名前は、その上に1行で出す
+    const base = String(w.id).split(':').pop(), label = String(w.label || '');
+    const short = PERIOD[base] || (base.startsWith('seven_day') ? '1週間' : base.startsWith('five_hour') ? '5時間' : '');
+    const period = short || (label.length <= 4 ? label : '');
+    const sub = period !== label && !PERIOD[w.id] ? label : '';
+    // 切り捨てて出す（79.6% を「80%」と出すと、色と通知が80%の扱いになっていないのと食い違う）
+    const shown = pct > 0 && pct < 1 ? '<1' : Math.floor(pct);
     const reset = w.resetsAt ? `${stamp(w.resetsAt, tz)}（${left(w.resetsAt - now)}）` : '不明';
-    return `<div class="w ${cls}"><span class="lbl">${esc(period)}</span>
-        <div class="bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(pct)}" aria-label="${esc(s.name + ' ' + period)}"><div class="fill" style="width:${pct}%"></div></div>
+    return `${sub ? `<div class="sub">${esc(sub)}</div>` : ''}<div class="w ${cls}"><span class="lbl">${esc(period)}</span>
+        <div class="bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(pct)}" aria-label="${esc(s.name + ' ' + (sub || period))}"><div class="fill" style="width:${pct}%"></div></div>
         <span class="pct">${esc(shown)}%</span></div>
       <div class="d"><span class="k">リセット</span><span class="v${lim ? ' lim' : ''}">${esc(reset)}</span></div>`;
   }
@@ -174,7 +185,7 @@ button.spin{animation:spin .8s linear infinite}
 
   function renderEmpty() {
     $('upd').textContent = '';
-    $('list').innerHTML = `<div class="empty"><p><b>まだ設定されていません。</b></p><p>ログインが終わると、非公開リポジトリの Issue に、この画面を開くための URL が届きます。その URL を開いてから「ホーム画面に追加」してください。</p></div>`;
+    $('list').innerHTML = `<div class="empty"><p><b>このブラウザには、画面を開くための鍵がありません。</b></p><p>ホーム画面の「AIの使用量」から開いてください（通知から開くと、鍵の無いブラウザで開くことがあります）。</p><p>初めてのときは、ログインが終わったときに非公開リポジトリの Issue に届く URL を Safari で開いてから「ホーム画面に追加」してください。</p></div>`;
   }
 
   $('reload').addEventListener('click', load);
