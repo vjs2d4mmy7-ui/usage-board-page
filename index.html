@@ -78,6 +78,22 @@ a.svc.ext:focus-visible{outline:2px solid #7b8cff;outline-offset:-2px;border-rad
 /* 光が通ったときだけ、サービスの点のまわりがふっと明るくなる */
 .halo{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;opacity:0;will-change:opacity;background:radial-gradient(circle,rgba(var(--cr),.5) 0 25%,rgba(var(--cr),0) 70%)}
 .foot{color:var(--mute);font-size:12px;text-align:center;margin:10px auto 0;max-width:520px}
+/* ウィジェットにする手順（ふだんは閉じておく。開くと手順と、コード・鍵をコピーするボタン） */
+.wid{max-width:520px;margin:10px auto 0;color:var(--mute);font-size:13px}
+.wid summary{display:flex;align-items:center;justify-content:center;min-height:44px;color:#b8b9bf;font-size:14px;cursor:pointer;list-style:none}
+.wid summary::-webkit-details-marker{display:none}
+.wid summary::after{content:"▾";margin-left:6px}
+.wid[open] summary::after{content:"▴"}
+.wid summary:focus-visible{outline:2px solid #7b8cff;border-radius:8px}
+.wid ol{margin:2px 0 0;padding:12px 14px 12px 34px;background:var(--panel);border:1px solid var(--edge);border-radius:14px;color:var(--ink);line-height:1.55}
+.wid li+li{margin-top:12px}
+.wid b{font-weight:600}
+button.wbtn{display:block;margin:2px 0 6px;font-size:15px;line-height:1.2;color:var(--ink);background:#26272b;border:1px solid #34353b;border-radius:10px;padding:10px 16px;min-height:44px;min-width:0}
+button.wbtn:active{background:#34353b}
+.wnote{margin:10px 4px 0;line-height:1.55}
+.wmsg{margin:8px 4px 0;color:var(--ok);font-size:14px}
+.wmsg:empty{display:none}
+.wmsg.bad{color:var(--warn)}
 .empty p{margin:.5em 0;font-size:15px}
 @media (max-width:359px){.d{grid-template-columns:40px 58px minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.fill{transition:none}button.spin{animation:none}.sparks{display:none}}
@@ -97,6 +113,631 @@ a.svc.ext:focus-visible{outline:2px solid #7b8cff;outline-offset:-2px;border-rad
   <div class="sparks" id="sparks" aria-hidden="true"></div>
 </div>
 <p class="foot" id="foot"></p>
+<details class="wid" id="wid">
+  <summary>ホーム画面・ロック画面のウィジェットにする</summary>
+  <ol>
+    <li>App Store で無料のアプリ「<b>Scriptable</b>」（作者 Simon B. Støvring）を入れる</li>
+    <li><button type="button" class="wbtn" id="copy-code">① コードをコピー</button>Scriptable を開き、右上の「＋」→ 白い所を長押しして「ペースト」→ 左上の「Done」。名前は上の「Untitled Script」を押すと変えられます（例: AIの使用量）</li>
+    <li><button type="button" class="wbtn" id="copy-key">② 鍵をコピー</button>Scriptable の一覧で、いま作ったスクリプトを押して実行 →「ペーストを許可」。「設定しました」と出れば済みです</li>
+    <li>ホーム画面の何も無い所を長押し → 左上の「編集」→「ウィジェットを追加」（または「＋」）→「Scriptable」で大きさを選んで追加。追加したウィジェットを長押し →「ウィジェットを編集」→「Script」でいまのスクリプトを選ぶ</li>
+    <li>ロック画面にも置けます（ロック画面を長押し →「カスタマイズ」→ ロック画面 → 時計の下の枠 →「Scriptable」）。丸い形は、ウィジェットの「Parameter」に <b>codex</b> と書くと Codex を出します（空なら Claude）</li>
+  </ol>
+  <p class="wnote">鍵は iPhone のキーチェーンにだけ入ります。コピーした鍵は、スクリプトが読み取ったあと消します。ウィジェットを押すとこのページが開きます。ウィジェットの描き直しの間隔は iPhone が決めるので、数分〜数十分遅れることがあります（ウィジェットの「8:29 更新」のような時刻で分かります）。</p>
+  <p class="wmsg" id="wmsg" role="status" aria-live="polite"></p>
+</details>
+<script type="text/plain" id="widget-src">
+// AIの使用量 — iPhone のホーム画面・ロック画面のウィジェット（無料アプリ「Scriptable」で動かす）
+// 入れ方はダッシュボードのページの下「ホーム画面のウィジェットにする」に書いてある。
+// ・鍵とトピックはこのコードに入っていない。iPhone のキーチェーン（Scriptable の Keychain）にだけ置く
+// ・データはページと同じく ntfy.sh から読み、AES-256-GCM で復号する（Scriptable には WebCrypto が無いので復号をここに書いてある。認証タグは必ず確かめる）
+// ・端末に覚える最後の値は使用率だけ（鍵・トピックは入れない。ページの端末の記憶と同じ）。iPhone のロック中にキーチェーンを読めないときは、これを「前回の値」として出す
+// ・自動では更新しない（新しい版はページからコピーし直す）
+const VERSION = 1;
+const NTFY = 'https://ntfy.sh';
+const KEYCHAIN = 'usage-board-widget'; // キーチェーンの項目の名前（中身は {t: トピック, k: 鍵, u: ページの URL}）
+const CACHE = 'usage-board-widget-cache.json'; // 最後に読めた値 {id: 構成の目印, u: ページの URL, data}（鍵・トピックは入れない）
+const GEMINI_URL = 'https://gemini.google.com/usage';
+// 色はページと同じ（地は板の色、棒は緑 → 80% で琥珀 → 95% で赤）
+const P = { bg: '#121214', ink: '#eeeeef', mute: '#9a9ba1', track: '#2e2f34', edge: '#26272b', ok: '#3ddc84', warn: '#f5b83d', bad: '#ff5f57' };
+const SVC = { claude: '#e8875f', codex: '#7b8cff' };
+const NO_COLOR = '#c8c9ce', GEMINI_COLOR = '#c58af9';
+const PERIOD = { five_hour: '5時間', seven_day: '1週間', unknown: '不明' };
+const PLAN = { free: 'Free', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', team: 'Team', business: 'Business', enterprise: 'Enterprise', edu: 'Edu' };
+const CORE = ['five_hour', 'seven_day'];
+
+// ---- 復号（AES-256-GCM。NIST SP 800-38D のとおり。IV は12バイト、追加データ無し、タグ16バイト）----
+const xt = b => ((b << 1) ^ (b & 0x80 ? 0x1b : 0)) & 0xff; // GF(2^8) で2倍
+const SBOX = (() => { // AES の S-box を計算で作る（表を手で書き写さない）
+  const s = new Uint8Array(256), rotl = (x, n) => ((x << n) | (x >>> (8 - n))) & 0xff;
+  let p = 1, q = 1;
+  do {
+    p = (p ^ (p << 1) ^ (p & 0x80 ? 0x1b : 0)) & 0xff; // p に3を掛ける
+    q = (q ^ (q << 1)) & 0xff; q = (q ^ (q << 2)) & 0xff; q = (q ^ (q << 4)) & 0xff; // q を3で割る
+    if (q & 0x80) q ^= 0x09;
+    s[p] = q ^ rotl(q, 1) ^ rotl(q, 2) ^ rotl(q, 3) ^ rotl(q, 4) ^ 0x63;
+  } while (p !== 1);
+  s[0] = 0x63;
+  return s;
+})();
+function roundKeys(key) { // 32バイトの鍵 → 15個の16バイトのラウンド鍵
+  const w = [];
+  for (let i = 0; i < 8; i++) w.push([key[4 * i], key[4 * i + 1], key[4 * i + 2], key[4 * i + 3]]);
+  for (let i = 8, rc = 1; i < 60; i++) {
+    let t = w[i - 1];
+    if (i % 8 === 0) { t = [SBOX[t[1]] ^ rc, SBOX[t[2]], SBOX[t[3]], SBOX[t[0]]]; rc = xt(rc); } else if (i % 8 === 4) t = t.map(b => SBOX[b]);
+    w.push(w[i - 8].map((b, j) => b ^ t[j]));
+  }
+  const rk = [];
+  for (let r = 0; r < 15; r++) { const k = new Uint8Array(16); for (let c = 0; c < 4; c++) k.set(w[4 * r + c], 4 * c); rk.push(k); }
+  return rk;
+}
+function encryptBlock(rk, input) {
+  let s = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) s[i] = input[i] ^ rk[0][i];
+  for (let r = 1; r <= 14; r++) {
+    const t = new Uint8Array(16);
+    for (let c = 0; c < 4; c++) for (let j = 0; j < 4; j++) t[4 * c + j] = SBOX[s[4 * ((c + j) % 4) + j]]; // SubBytes と ShiftRows
+    if (r < 14) {
+      for (let c = 0; c < 4; c++) { // MixColumns
+        const a0 = t[4 * c], a1 = t[4 * c + 1], a2 = t[4 * c + 2], a3 = t[4 * c + 3], x = a0 ^ a1 ^ a2 ^ a3;
+        t[4 * c] = a0 ^ x ^ xt(a0 ^ a1); t[4 * c + 1] = a1 ^ x ^ xt(a1 ^ a2); t[4 * c + 2] = a2 ^ x ^ xt(a2 ^ a3); t[4 * c + 3] = a3 ^ x ^ xt(a3 ^ a0);
+      }
+    }
+    for (let i = 0; i < 16; i++) t[i] ^= rk[r][i];
+    s = t;
+  }
+  return s;
+}
+const be32 = (b, o) => (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
+function gmul(x, y) { // GF(2^128) の掛け算（SP 800-38D の Algorithm 1）
+  let z0 = 0, z1 = 0, z2 = 0, z3 = 0, v0 = be32(y, 0), v1 = be32(y, 4), v2 = be32(y, 8), v3 = be32(y, 12);
+  for (let i = 0; i < 128; i++) {
+    if (x[i >> 3] & (0x80 >> (i & 7))) { z0 ^= v0; z1 ^= v1; z2 ^= v2; z3 ^= v3; }
+    const lsb = v3 & 1;
+    v3 = (v3 >>> 1) | (v2 << 31); v2 = (v2 >>> 1) | (v1 << 31); v1 = (v1 >>> 1) | (v0 << 31); v0 = (v0 >>> 1) ^ (lsb ? 0xe1000000 : 0);
+  }
+  const out = new Uint8Array(16);
+  [z0, z1, z2, z3].forEach((z, i) => { out[4 * i] = z >>> 24; out[4 * i + 1] = z >>> 16; out[4 * i + 2] = z >>> 8; out[4 * i + 3] = z; });
+  return out;
+}
+function gcmOpen(key, iv, sealed) { // sealed = 暗号文 + タグ16バイト。タグが合わなければ例外（中身は返さない）
+  if (key.length !== 32) throw new Error('鍵が合いません');
+  if (iv.length !== 12 || sealed.length < 16) throw new Error('データの形式が違います');
+  const rk = roundKeys(key), h = encryptBlock(rk, new Uint8Array(16));
+  const ct = sealed.subarray(0, sealed.length - 16), tag = sealed.subarray(sealed.length - 16);
+  let y = new Uint8Array(16);
+  for (let i = 0; i < ct.length; i += 16) { for (let j = 0; j < 16 && i + j < ct.length; j++) y[j] ^= ct[i + j]; y = gmul(y, h); }
+  const bits = ct.length * 8, len = new Uint8Array(16); // 長さの塊: 追加データ 0 ビット ‖ 暗号文のビット数（64ビット）
+  len[11] = Math.floor(bits / 0x100000000) & 0xff; len[12] = bits >>> 24; len[13] = bits >>> 16; len[14] = bits >>> 8; len[15] = bits;
+  for (let j = 0; j < 16; j++) y[j] ^= len[j];
+  y = gmul(y, h);
+  const ctr = new Uint8Array(16); ctr.set(iv); ctr[15] = 1; // J0 = IV ‖ 0…01
+  const e0 = encryptBlock(rk, ctr);
+  let diff = 0;
+  for (let j = 0; j < 16; j++) diff |= e0[j] ^ y[j] ^ tag[j];
+  if (diff) throw new Error('鍵が合いません');
+  const out = new Uint8Array(ct.length);
+  for (let i = 0, n = 2; i < ct.length; i += 16, n++) {
+    ctr[12] = n >>> 24; ctr[13] = n >>> 16; ctr[14] = n >>> 8; ctr[15] = n;
+    const ks = encryptBlock(rk, ctr);
+    for (let j = 0; j < 16 && i + j < ct.length; j++) out[i + j] = ct[i + j] ^ ks[j];
+  }
+  return out;
+}
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function fromB64u(str) {
+  const s = String(str).replace(/=+$/, '');
+  if (!/^[A-Za-z0-9_-]*$/.test(s) || s.length % 4 === 1) throw new Error('データの形式が違います');
+  const out = new Uint8Array(Math.floor(s.length * 6 / 8));
+  let buf = 0, bits = 0, o = 0;
+  for (let i = 0; i < s.length; i++) {
+    buf = (buf << 6) | B64.indexOf(s[i]); bits += 6;
+    if (bits >= 8) { bits -= 8; out[o++] = (buf >>> bits) & 0xff; buf &= (1 << bits) - 1; }
+  }
+  return out;
+}
+function utf8(b) { // 正しくない並びは例外にする（認証済みのデータなので、来たら壊れている）
+  const out = [];
+  for (let i = 0; i < b.length;) {
+    const c = b[i++], n = c < 0x80 ? 0 : c >= 0xc2 && c < 0xe0 ? 1 : c >= 0xe0 && c < 0xf0 ? 2 : c >= 0xf0 && c < 0xf5 ? 3 : -1;
+    if (n < 0) throw new Error('データの形式が違います');
+    let cp = n ? c & (0x3f >> n) : c;
+    for (let j = 0; j < n; j++) {
+      const d = b[i++];
+      if (d === undefined || (d & 0xc0) !== 0x80) throw new Error('データの形式が違います');
+      cp = (cp << 6) | (d & 0x3f);
+    }
+    if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) throw new Error('データの形式が違います');
+    out.push(String.fromCodePoint(cp));
+  }
+  return out.join('');
+}
+function decrypt(blob, k) { // "v1.<iv>.<暗号文+タグ>" → オブジェクト
+  const [v, iv, sealed, extra] = String(blob).split('.');
+  if (v !== 'v1' || !iv || !sealed || extra !== undefined) throw new Error('データの形式が違います');
+  const plain = gcmOpen(fromB64u(k), fromB64u(iv), fromB64u(sealed));
+  try { return JSON.parse(utf8(plain)); } catch (e) { throw new Error('データの形式が違います'); }
+}
+// 構成（トピックと鍵の組）の目印。ページと同じ FNV-1a を2本（鍵そのものは端末のファイルに書かない）
+function fingerprint(str) {
+  let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x01000193) ^ (b >>> 15); }
+  return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
+}
+
+// ---- 設定（キーチェーン）と、最後に読めたデータ ----
+const validCfg = c => Boolean(c) && /^[A-Za-z0-9_-]{1,64}$/.test(c.t) && /^[A-Za-z0-9_-]{43}$/.test(c.k) && fromB64u(c.k).length === 32 && (!c.u || /^https:\/\/[^\s#?]+$/.test(c.u));
+function readCfg() {
+  try {
+    if (!Keychain.contains(KEYCHAIN)) return null;
+    const c = JSON.parse(Keychain.get(KEYCHAIN));
+    return validCfg(c) ? { t: c.t, k: c.k, u: c.u || '' } : null;
+  } catch (e) { return null; }
+}
+// ページの「鍵をコピー」が入れる文字（ページの URL ＋ #t=トピック&k=鍵）から設定を取り出す。合わなければ null
+function parseSetup(text) {
+  const m = /(?:(https:\/\/[^\s#?]+)(?:\?[^\s#]*)?)?#(\S+)/.exec(String(text || ''));
+  if (!m) return null;
+  const q = {};
+  for (const kv of m[2].split('&')) {
+    const i = kv.indexOf('=');
+    if (i > 0) { try { q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); } catch (e) { return null; } }
+  }
+  const c = { t: q.t, k: q.k, u: m[1] || '' };
+  try { return validCfg(c) ? c : null; } catch (e) { return null; }
+}
+const pageUrl = c => (c.u ? `${c.u}#t=${encodeURIComponent(c.t)}&k=${encodeURIComponent(c.k)}` : '');
+function cachePath() { const fm = FileManager.local(); return fm.joinPath(fm.libraryDirectory(), CACHE); }
+function readCache() {
+  try {
+    const fm = FileManager.local(), p = cachePath();
+    if (!fm.fileExists(p)) return null;
+    const c = JSON.parse(fm.readString(p));
+    return c && typeof c.id === 'string' ? { id: c.id, u: typeof c.u === 'string' && /^https:\/\/[^\s#?]+$/.test(c.u) ? c.u : '', data: checkData(c.data) } : null;
+  } catch (e) { return null; }
+}
+function writeCache(c) { try { FileManager.local().writeString(cachePath(), JSON.stringify(c)); } catch (e) { /* 覚えられなくても表示は続ける */ } }
+function removeCache() { try { const fm = FileManager.local(), p = cachePath(); if (fm.fileExists(p)) fm.remove(p); } catch (e) { /* 無ければよい */ } }
+
+// ---- 読み込み（ページの load() と同じ考え方）----
+function checkData(d) {
+  if (!d || !Array.isArray(d.services) || typeof d.updatedAt !== 'number') throw new Error('データの形式が違います');
+  return d;
+}
+async function latest(topic) { // 中継先（ntfy）に残っている最後のメッセージの本文。無ければ null
+  const r = new Request(`${NTFY}/${encodeURIComponent(topic)}/json?poll=1&since=latest`);
+  r.timeoutInterval = 20;
+  r.headers = { 'Cache-Control': 'no-cache' }; // iPhone に取り置かれた古い応答を使わない（ページの cache: 'no-store' と同じ）
+  let body;
+  try { body = await r.loadString(); } catch (e) { throw new Error('通信できません（電波を確かめてください）'); }
+  const st = r.response && r.response.statusCode;
+  if (typeof st === 'number' && st !== 200) throw new Error(`読み込みに失敗（${st}）`);
+  const msgs = String(body || '').trim().split('\n').map(l => { try { return JSON.parse(l); } catch (e) { return null; } })
+    .filter(m => m && m.event === 'message' && typeof m.message === 'string');
+  return msgs.length ? msgs[msgs.length - 1].message : null;
+}
+async function load(cfg) {
+  const id = fingerprint(`${cfg.t}#${cfg.k}`);
+  const kept = readCache();
+  let data = kept && kept.id === id ? kept.data : null; // 同じ構成（トピックと鍵の組）で覚えた値だけ使う
+  let got = null, empty = false, failure = '';
+  try {
+    const m = await latest(cfg.t);
+    if (m) got = checkData(decrypt(m, cfg.k)); else empty = true;
+  } catch (e) {
+    const msg = String(e && e.message || '');
+    failure = /[ぁ-んァ-ヶ一-龠]/.test(msg) ? msg : '読み込みに失敗しました'; // 出す理由は日本語だけ
+  }
+  let err = '';
+  if (got) {
+    if (!data || !(got.updatedAt < data.updatedAt)) { data = got; writeCache({ id, u: cfg.u, data }); } // 手元の値より古いデータでは戻さない
+  } else if (empty) err = data ? '' : 'データがまだ届いていません'; // 中継先には12時間しか残らない
+  else err = failure;
+  return { data, err };
+}
+
+// ---- 表示する中身（ページの render() と同じ決まり）----
+const pad = n => String(n).padStart(2, '0');
+function parts(ts, tz) {
+  const t = new Date(ts * 1000);
+  try {
+    const o = {};
+    for (const p of new Intl.DateTimeFormat('en-US', { timeZone: tz, month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(t)) o[p.type] = p.value;
+    const r = { mo: Number(o.month), d: Number(o.day), h: Number(o.hour) % 24, mi: Number(o.minute) };
+    if ([r.mo, r.d, r.h, r.mi].every(Number.isFinite)) return r;
+  } catch (e) { /* 下の端末の時刻で出す */ }
+  return { mo: t.getMonth() + 1, d: t.getDate(), h: t.getHours(), mi: t.getMinutes() };
+}
+const stamp = (ts, tz) => { const p = parts(ts, tz); return `${p.mo}/${p.d} ${p.h}:${pad(p.mi)}`; };
+// 今日なら時刻だけ、それ以外は日付も
+const clock = (ts, tz, now) => { const p = parts(ts, tz), q = parts(now, tz); return p.mo === q.mo && p.d === q.d ? `${p.h}:${pad(p.mi)}` : `${p.mo}/${p.d} ${p.h}:${pad(p.mi)}`; };
+function left(sec) {
+  if (sec <= 0) return '回復済み';
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+  if (d >= 1) return h ? `あと${d}日${h}時間` : `あと${d}日`;
+  if (h) return `あと${h}時間${m}分`;
+  return `あと${Math.max(1, m)}分`;
+}
+// 次の更新が来るはずの時刻（0時〜6時は毎時0分、それ以外は10分ごと）
+function nextSlot(ts, tz) { const p = parts(ts, tz), step = p.h < 6 ? 60 : 10; return (Math.floor(ts / 60) + step - (p.mi % step)) * 60; }
+
+function winModel(w, tz, now, unsure) {
+  const known = typeof w.usedPct === 'number' && Number.isFinite(w.usedPct);
+  const pct = known ? Math.max(0, Math.min(100, w.usedPct)) : 0;
+  const lim = Boolean(w.limited) || (known && pct >= 100);
+  const base = String(w.id).split(':').pop(), label = String(w.label || '');
+  const short = PERIOD[base] || (base.startsWith('seven_day') ? '1週間' : base.startsWith('five_hour') ? '5時間' : '');
+  const period = short || (label.length <= 4 ? label : '');
+  const at = typeof w.resetsAt === 'number' && w.resetsAt > 0 ? w.resetsAt : null;
+  const future = at !== null && at > now;
+  return {
+    id: String(w.id), period, sub: period !== label && !PERIOD[w.id] ? label : '',
+    pct, known, lim, color: !known ? P.mute : pct >= 95 || lim ? P.bad : pct >= 80 ? P.warn : P.ok,
+    // 切り捨てて出す（79.6% を「80%」と出すと、色と通知の扱いと食い違う）
+    shown: !known ? '—' : pct > 0 && pct < 1 ? '<1' : String(Math.floor(pct)),
+    at, future, when: at === null ? '不明' : stamp(at, tz), clock: at === null ? '' : clock(at, tz, now),
+    // 古い値のときは、回復の予定時刻を過ぎても「回復済み」とは言い切らない
+    rest: at === null ? '' : future ? left(at - now) : unsure || w.stale ? '予定を過ぎました・未確認' : '回復済み',
+    stale: Boolean(w.stale), staleNote: w.stale && w.dataAt ? `前回の値 ${stamp(w.dataAt, tz)} 時点` : '',
+  };
+}
+function svcModel(s, tz, now, unsure) {
+  const all = Array.isArray(s.windows) ? s.windows.filter(w => w && typeof w === 'object') : [];
+  // 5時間枠・週枠を決まった順に出す（片方が無いときは「—」の行）。どちらも無いときは先頭の2つ
+  const hasCore = all.some(w => CORE.includes(w.id));
+  const shown = hasCore ? CORE.map(id => all.find(w => w.id === id) || { id, label: PERIOD[id], usedPct: null, resetsAt: null }) : all.slice(0, 2);
+  const missIds = Array.isArray(s.missingIds) ? s.missingIds : [], missNames = Array.isArray(s.missing) ? s.missing : [];
+  const gone = s.ok ? missIds.filter(id => !all.some(w => w.id === id)).map(id => missNames[missIds.indexOf(id)] || id) : [];
+  const windows = shown.map(w => winModel(w, tz, now, unsure));
+  const until = windows.filter(x => x.lim && x.future).map(x => x.at); // 使えるようになる時刻（止まっている枠のうち一番遅い回復）
+  return {
+    id: String(s.id || ''), name: String(s.name || s.id || ''), color: SVC[s.id] || NO_COLOR,
+    plan: s.plan ? PLAN[s.plan] || String(s.plan) : '', ok: Boolean(s.ok),
+    error: s.ok ? '' : `取得できません：${s.error || '不明'}`, oldNote: !s.ok && s.dataAt ? `下は ${stamp(s.dataAt, tz)} の値です` : '',
+    windows, more: all.length - shown.filter(w => all.includes(w)).length,
+    miss: gone.length ? `${gone.join('・')}枠が応答にありません` : '',
+    credits: s.resetCredits > 0 ? `リセット券 ${s.resetCredits}枚` : '',
+    until: until.length ? Math.max(...until) : null,
+  };
+}
+function viewModel(data, err, now) {
+  if (!data) return { empty: true, err: err || 'データがありません', services: [] };
+  const tz = typeof data.tz === 'string' && data.tz ? data.tz : 'Asia/Tokyo';
+  const paused = data.pausedUntil > now;
+  // 次に来るはずの更新から15分（＋実行の1分）過ぎても来なければ「止まっています」
+  const late = !paused && now > nextSlot(data.updatedAt, tz) + 16 * 60;
+  const ago = Math.max(0, Math.round((now - data.updatedAt) / 60)), agoText = ago >= 120 ? `${Math.floor(ago / 60)}時間` : `${ago}分`;
+  return {
+    empty: false, tz, now, paused, late, err, warn: Boolean(err) || late, updatedAt: data.updatedAt,
+    upd: `${clock(data.updatedAt, tz, now)} 更新${late ? `（${agoText}前）` : ''}`,
+    status: err || (paused ? `今月の Actions の上限に達したため、収集を止めています。${stamp(data.pausedUntil, tz)} に再開します`
+      : late ? `更新が止まっています（最後の更新から${agoText}）。下は古い値です` : ''),
+    short: err ? err.replace(/（[^）]*）$/, '') : paused ? `収集を停止中（${stamp(data.pausedUntil, tz)} 再開）` : late ? '更新が止まっています' : '',
+    services: data.services.filter(s => s && typeof s === 'object').map(s => svcModel(s, tz, now, late || paused || !s.ok)),
+  };
+}
+// 次に描き直す時刻: 次の更新が届くころ（＋2分）。ただし回復の時刻が先に来るならその直後。早くても5分後、遅くても65分後（0時〜6時の1時間ごとの更新も待てるように）
+function refreshAt(vm, nowMs) {
+  const now = nowMs / 1000;
+  let at = now + 600;
+  if (!vm.empty) at = Math.min(Math.max(nextSlot(vm.updatedAt, vm.tz) + 120, now + 300), now + 3900);
+  for (const s of vm.services) for (const x of s.windows) if (x.future && x.at + 30 < at) at = Math.max(x.at + 30, now + 60);
+  return new Date(at * 1000);
+}
+
+// ---- 描く部品 ----
+const col = (hex, a) => (a === undefined ? new Color(hex) : new Color(hex, a));
+function fontOf(size, weight) {
+  if (weight === 'bold') return Font.boldSystemFont(size);
+  if (weight === 'semibold') return Font.semiboldSystemFont(size);
+  if (weight === 'medium') return Font.mediumSystemFont(size);
+  return Font.systemFont(size);
+}
+function txt(parent, s, size, color, weight, opacity) {
+  const t = parent.addText(String(s));
+  t.font = fontOf(size, weight); t.textColor = col(color); t.lineLimit = 1; t.minimumScaleFactor = 0.6;
+  if (opacity !== undefined) t.textOpacity = opacity;
+  return t;
+}
+// 1行の文を左寄せで置く（ウィジェットや縦の箱に直に置いたときに、中央に寄らないように右を空ける）
+function line(parent, s, size, color, weight, opacity) { const r = hrow(parent); const t = txt(r, s, size, color, weight, opacity); r.addSpacer(); return t; }
+function hrow(parent, spacing) { const s = parent.addStack(); s.layoutHorizontally(); s.centerAlignContent(); s.spacing = spacing || 0; return s; }
+function vcol(parent, spacing) { const s = parent.addStack(); s.layoutVertically(); s.spacing = spacing || 0; return s; }
+// 幅を決めた箱に文字を1つ入れる（align が 'right' なら右寄せ、それ以外は左寄せ）
+function cell(parent, width, align, s, size, color, weight, opacity) {
+  const b = hrow(parent);
+  b.size = new Size(width, 0);
+  if (align === 'right') b.addSpacer();
+  const t = txt(b, s, size, color, weight, opacity);
+  if (align !== 'right') b.addSpacer();
+  return t;
+}
+function canvas(w, h) { const dc = new DrawContext(); dc.size = new Size(w, h); dc.opaque = false; dc.respectScreenScale = true; return dc; }
+function roundRect(dc, x, y, w, h, color) { const p = new Path(); p.addRoundedRect(new Rect(x, y, w, h), h / 2, h / 2); dc.addPath(p); dc.setFillColor(color); dc.fillPath(); }
+function barImg(pct, w, h, fill, track) { const dc = canvas(w, h); roundRect(dc, 0, 0, w, h, track); if (pct > 0) roundRect(dc, 0, 0, Math.max(h, w * pct / 100), h, fill); return dc.getImage(); }
+function dotImg(d, color) { const dc = canvas(d, d); dc.setFillColor(col(color)); dc.fillEllipse(new Rect(0, 0, d, d)); return dc.getImage(); }
+function lineImg(w) { const dc = canvas(w, 1); dc.setFillColor(col(P.edge)); dc.fillRect(new Rect(0, 0, w, 1)); return dc.getImage(); }
+function img(parent, image, w, h, opacity) { const i = parent.addImage(image); i.imageSize = new Size(w, h); if (opacity !== undefined) i.imageOpacity = opacity; return i; }
+const dim = (s, x) => (!s.ok || x.stale ? 0.45 : 1); // 取れなかったサービス・前回の値は薄く
+function bar(parent, s, x, w, h) { return img(parent, barImg(x.pct, w, h, col(x.color), col(P.track)), w, h, dim(s, x)); }
+function nameRow(parent, s, size, withPlan) {
+  const r = hrow(parent, 5);
+  img(r, dotImg(Math.round(size * 0.55), s.color), Math.round(size * 0.55), Math.round(size * 0.55));
+  txt(r, s.name, size, P.ink, 'semibold');
+  r.addSpacer();
+  if (!s.ok) txt(r, '取得できず', size - 3, P.bad);
+  else if (withPlan && s.plan) txt(r, s.plan, size - 3, P.mute, 'medium');
+  return r;
+}
+// 回復の時刻と残り。残りは iPhone が数え続ける（描き直しの合間も進む）ので、時刻の後ろに置く
+function resetLine(parent, x, size, prefix, opacity) {
+  const r = hrow(parent, 0);
+  if (x.at === null) txt(r, `${prefix}不明`, size, P.mute, '', opacity);
+  else if (!x.future) txt(r, `${prefix}${x.clock}・${x.rest}`, size, x.lim ? P.bad : P.mute, '', opacity);
+  else {
+    txt(r, `${prefix}${x.clock}・あと`, size, x.lim ? P.bad : P.mute, '', opacity);
+    const d = r.addDate(new Date(x.at * 1000));
+    d.applyRelativeStyle(); d.font = fontOf(size, ''); d.textColor = col(x.lim ? P.bad : P.mute); d.lineLimit = 1; d.minimumScaleFactor = 0.6; d.leftAlignText();
+    if (opacity !== undefined) d.textOpacity = opacity;
+  }
+  r.addSpacer();
+  return r;
+}
+// ホーム画面のウィジェットの大きさ（pt）。iPhone 14 など幅390の機種を基準に、ほかの幅は近い値
+function sizes() {
+  let w = 390;
+  try { const s = Device.screenSize(); w = Math.min(s.width, s.height); } catch (e) { /* 基準の値 */ }
+  if (w >= 428) return { small: 170, medium: 364, large: 382 };
+  if (w >= 390) return { small: 158, medium: 338, large: 354 };
+  return { small: 148, medium: 321, large: 324 };
+}
+
+// ---- 大きさごとの形 ----
+function small(w, vm, z) {
+  w.setPadding(12, 12, 10, 12);
+  const inner = z.small - 24, labW = 30, pctW = 36, barW = inner - labW - pctW - 8;
+  vm.services.slice(0, 2).forEach((s, i) => {
+    if (i) w.addSpacer(6);
+    nameRow(w, s, 12, false);
+    for (const x of s.windows) {
+      w.addSpacer(3);
+      const r = hrow(w, 4);
+      cell(r, labW, 'left', x.period || x.sub, 10, P.mute, '', dim(s, x));
+      // 上限に達している枠は、棒の代わりに使えるようになる時刻
+      if (x.lim && x.future) cell(r, barW, 'left', `${x.clock}に回復`, 10, P.bad, 'medium', dim(s, x)); else bar(r, s, x, barW, 5);
+      cell(r, pctW, 'right', `${x.shown}%`, 13, x.color, 'bold', dim(s, x));
+    }
+  });
+  w.addSpacer();
+  line(w, vm.short || vm.upd, 9, vm.warn ? P.warn : P.mute);
+}
+function medium(w, vm, z) {
+  w.setPadding(11, 14, 9, 14);
+  const colW = Math.floor((z.medium - 28 - 16) / 2);
+  const top = hrow(w, 6);
+  txt(top, vm.short || 'AIの使用量', 12, vm.short ? P.warn : P.ink, 'bold');
+  top.addSpacer();
+  txt(top, vm.upd, 11, vm.warn ? P.warn : P.mute);
+  w.addSpacer(5);
+  const cols = hrow(w, 16);
+  cols.topAlignContent();
+  for (const s of vm.services.slice(0, 2)) {
+    const c = vcol(cols, 0);
+    c.size = new Size(colW, 0);
+    nameRow(c, s, 13, true);
+    for (const x of s.windows) {
+      c.addSpacer(4);
+      const r = hrow(c, 4);
+      txt(r, x.period || x.sub, 11, P.mute, '', dim(s, x));
+      r.addSpacer();
+      txt(r, `${x.shown}%`, 17, x.color, 'bold', dim(s, x));
+      c.addSpacer(2);
+      bar(c, s, x, colW, 6);
+      c.addSpacer(3);
+      resetLine(c, x, 10, '', dim(s, x));
+    }
+    if (!s.windows.length) { c.addSpacer(5); line(c, s.error || 'データがありません', 10, P.bad); }
+  }
+  w.addSpacer();
+}
+function large(w, vm, z) {
+  w.setPadding(14, 14, 12, 14);
+  const inner = z.medium - 28, labW = 40, pctW = 48, barW = inner - labW - pctW - 16;
+  const top = hrow(w, 6);
+  txt(top, 'AIの使用量', 16, P.ink, 'bold');
+  top.addSpacer();
+  txt(top, vm.upd, 12, vm.warn ? P.warn : P.mute);
+  // 帯・エラー・注記の行の数。少ないときは間を広げ、多いときは Gemini の行を出さない（はみ出さないように）
+  const notes = vm.services.reduce((n, s) => n + (s.error ? 1 : 0) + (s.oldNote ? 1 : 0) + [s.miss, s.credits, s.more > 0].filter(Boolean).length
+    + s.windows.filter(x => x.sub).length + s.windows.filter(x => x.staleNote).length, vm.status ? 2 : 0);
+  const gap = notes <= 1 ? 10 : 6, sep = notes <= 1 ? 9 : 7;
+  if (vm.status) {
+    w.addSpacer(6);
+    const b = hrow(w); b.backgroundColor = col(P.warn, 0.14); b.cornerRadius = 8; b.setPadding(5, 8, 5, 8);
+    const t = txt(b, vm.status, 11, P.warn); t.lineLimit = 2;
+    b.addSpacer();
+  }
+  for (const s of vm.services) {
+    w.addSpacer(sep); img(w, lineImg(inner), inner, 1); w.addSpacer(sep);
+    nameRow(w, s, 15, true);
+    if (s.error) { w.addSpacer(2); line(w, s.error, 11, P.bad); if (s.oldNote) line(w, s.oldNote, 10, P.mute); }
+    for (const x of s.windows) {
+      if (x.sub) { w.addSpacer(4); line(w, x.sub, 11, P.mute, '', dim(s, x)); }
+      w.addSpacer(x.sub ? 2 : gap);
+      const r = hrow(w, 8);
+      cell(r, labW, 'left', x.period, 13, P.ink, '', dim(s, x));
+      bar(r, s, x, barW, 8);
+      cell(r, pctW, 'right', `${x.shown}%`, 16, x.color, 'bold', dim(s, x));
+      w.addSpacer(2);
+      const d = hrow(w, 0);
+      d.addSpacer(labW + 8);
+      resetLine(d, x, 11, 'リセット ', dim(s, x));
+      if (x.staleNote) { const n = hrow(w, 0); n.addSpacer(labW + 8); txt(n, x.staleNote, 10, P.mute); n.addSpacer(); }
+    }
+    for (const note of [s.miss, s.credits, s.more > 0 ? `ほかに${s.more}枠（ページで見られます）` : '']) if (note) { w.addSpacer(2); line(w, note, 10, P.mute); }
+  }
+  // Codex の下に Gemini の使用量ページを開く行（使用量は集めない）
+  if (notes <= 1) {
+    w.addSpacer(sep); img(w, lineImg(inner), inner, 1); w.addSpacer(sep);
+    const g = hrow(w, 5);
+    g.url = GEMINI_URL;
+    img(g, dotImg(8, GEMINI_COLOR), 8, 8);
+    txt(g, 'Gemini', 15, P.ink, 'semibold');
+    g.addSpacer();
+    txt(g, '使用量を開く ↗', 12, '#b8b9bf', 'medium');
+  }
+  w.addSpacer();
+}
+// ロック画面（色は iPhone が単色にするので、明るさで差を付ける）
+function rect(w, vm) {
+  const nameW = 50, numW = 44;
+  const head = hrow(w, 0);
+  head.addSpacer(nameW);
+  for (const t of ['5時間', '1週間']) cell(head, numW, 'right', t, 10, '#ffffff', '', 0.7);
+  for (const s of vm.services.slice(0, 2)) {
+    const r = hrow(w, 0);
+    cell(r, nameW, 'left', s.name, 13, '#ffffff', 'semibold');
+    for (const id of CORE) {
+      const x = s.windows.find(v => v.id === id);
+      cell(r, numW, 'right', x ? `${x.shown}%` : '—', 13, '#ffffff', x && x.lim ? 'bold' : 'medium', !s.ok || (x && x.stale) ? 0.5 : 1);
+    }
+  }
+  const lims = vm.services.filter(s => s.until).map(s => `${s.name} ${clock(s.until, vm.tz, vm.now)}`);
+  line(w, vm.short || (lims.length ? `${lims.join('・')} に回復` : vm.upd), 10, '#ffffff', '', 0.7);
+}
+function ringImg(pct, label, value) {
+  const n = 64, lw = 5.5, dc = canvas(n, n), c = n / 2, r = (n - lw) / 2;
+  dc.setStrokeColor(col('#ffffff', 0.25)); dc.setLineWidth(lw); dc.strokeEllipse(new Rect(lw / 2, lw / 2, n - lw, n - lw));
+  if (pct > 0) {
+    const pts = [], k = Math.max(2, Math.ceil(pct * 1.2));
+    for (let i = 0; i <= k; i++) { const a = -Math.PI / 2 + 2 * Math.PI * (pct / 100) * (i / k); pts.push(new Point(c + r * Math.cos(a), c + r * Math.sin(a))); }
+    const p = new Path(); p.addLines(pts); dc.addPath(p); dc.setStrokeColor(col('#ffffff')); dc.setLineWidth(lw); dc.strokePath();
+  }
+  dc.setTextAlignedCenter();
+  dc.setFont(Font.boldSystemFont(value.length > 3 ? 15 : 18)); dc.setTextColor(col('#ffffff')); dc.drawTextInRect(value, new Rect(0, 17, n, 24));
+  dc.setFont(Font.mediumSystemFont(9)); dc.setTextColor(col('#ffffff', 0.75)); dc.drawTextInRect(label, new Rect(0, 39, n, 12));
+  return dc.getImage();
+}
+// 丸: 5時間枠の輪。ウィジェットの「Parameter」に codex と書くと Codex（空なら Claude）
+function circular(w, vm, param) {
+  w.addAccessoryWidgetBackground = true;
+  const want = /codex/i.test(String(param || '')) ? 'codex' : 'claude';
+  const s = vm.services.find(v => v.id === want) || vm.services[0];
+  const x = s && (s.windows.find(v => v.id === 'five_hour') || s.windows[0]);
+  // 古い値（取れなかった・更新が止まっている・読めない）や止めている間は、名前の代わりにそれを書く
+  const label = !s ? '' : !s.ok || (x && x.stale) || vm.warn ? '古い値' : vm.paused ? '停止中' : s.name;
+  const i = img(w, ringImg(x ? x.pct : 0, label, x ? `${x.shown}%` : '—'), 64, 64);
+  i.centerAlignImage();
+}
+function inline(w, vm) {
+  const t = vm.services.slice(0, 2).map(s => { const x = s.windows.find(v => v.id === 'five_hour') || s.windows[0]; return `${s.name} ${x ? `${x.shown}%` : '—'}`; });
+  // 古い値・止めている間は、先頭にそれを書く（後ろが切れても分かるように）
+  const mark = vm.warn || vm.services.some(s => !s.ok) ? '古い値 ' : vm.paused ? '停止中 ' : '';
+  txt(w, mark + t.join('・'), 12, '#ffffff');
+}
+function message(w, family, title, body) {
+  if (family === 'accessoryInline') { txt(w, `${title}：${body}`, 12, '#ffffff'); return; }
+  if (family === 'accessoryCircular' || family === 'accessoryRectangular') {
+    w.addAccessoryWidgetBackground = family === 'accessoryCircular';
+    const t = txt(w, family === 'accessoryCircular' ? title : `${title}\n${body}`, family === 'accessoryCircular' ? 10 : 11, '#ffffff', 'semibold');
+    t.lineLimit = 3; t.centerAlignText();
+    return;
+  }
+  w.backgroundColor = col(P.bg);
+  w.setPadding(14, 14, 14, 14);
+  line(w, 'AIの使用量', 13, P.ink, 'bold');
+  w.addSpacer(6);
+  line(w, title, 12, P.warn, 'semibold').lineLimit = 2;
+  w.addSpacer(4);
+  line(w, body, 11, P.mute).lineLimit = 4;
+  w.addSpacer();
+}
+
+async function makeWidget(family, param) {
+  const w = new ListWidget();
+  const nowMs = Date.now(), cfg = readCfg();
+  let data = null, err = '', url = '';
+  if (cfg) { ({ data, err } = await load(cfg)); url = pageUrl(cfg); } else {
+    // 鍵を読めない。前回の値を覚えていれば、iPhone のロック中（キーチェーンを読めない間）とみて、それを出す（鍵を消したときは値も消している）
+    const kept = readCache();
+    if (!kept) { message(w, family, '設定が必要です', 'Scriptable でこのスクリプトを1回実行して、鍵を入れてください'); return w; }
+    data = kept.data; err = 'ロック中は前回の値（鍵を読めないため）'; url = kept.u;
+  }
+  const vm = viewModel(data, err, Math.floor(nowMs / 1000));
+  if (url) w.url = url; // 押すとダッシュボードのページが開く
+  w.refreshAfterDate = cfg ? refreshAt(vm, nowMs) : new Date(nowMs + 300_000); // ロックが外れたら早めに読み直す
+  if (vm.empty) { message(w, family, vm.err, '少し待ってから、もう一度見てください'); return w; }
+  const z = sizes();
+  if (family === 'accessoryInline') inline(w, vm);
+  else if (family === 'accessoryCircular') circular(w, vm, param);
+  else if (family === 'accessoryRectangular') rect(w, vm);
+  else {
+    w.backgroundColor = col(P.bg);
+    if (family === 'small') small(w, vm, z);
+    else if (family === 'large' || family === 'extraLarge') large(w, vm, z);
+    else medium(w, vm, z);
+  }
+  return w;
+}
+
+// ---- アプリの中で実行したとき（設定・見た目の確認・鍵を消す）----
+async function say(title, msg) { const a = new Alert(); a.title = title; a.message = msg; a.addAction('OK'); await a.presentAlert(); }
+const HOW_TO_ADD = 'ホーム画面の何も無い所を長押し →「編集」→「ウィジェットを追加」→「Scriptable」で大きさを選んで追加。追加したウィジェットを長押し →「ウィジェットを編集」→「Script」で';
+async function setupFromClipboard() {
+  let s = '';
+  try { s = Pasteboard.pasteString() || ''; } catch (e) { s = ''; }
+  const cfg = parseSetup(s);
+  if (!cfg) {
+    await say('鍵が見つかりません', 'ダッシュボードのページの下「ホーム画面のウィジェットにする」で「② 鍵をコピー」を押してから、もう一度このスクリプトを実行してください（「ペーストを許可」を押してください）。');
+    return null;
+  }
+  const r = await load(cfg);
+  if (!r.data && /鍵が合いません|形式が違います/.test(r.err)) { await say('鍵が合いません', 'コピーした鍵ではデータを読めませんでした。ページの「② 鍵をコピー」をもう一度押してから実行してください。'); return null; }
+  Keychain.set(KEYCHAIN, JSON.stringify(cfg));
+  try { Pasteboard.copyString(''); } catch (e) { /* 消せなくても設定は済んでいる */ }
+  await say('設定しました', `${r.data ? '' : `いまは読めませんでした（${r.err}）。鍵は保存したので、あとで表示されます。\n`}${HOW_TO_ADD}「${Script.name()}」を選んでください。コピーした鍵は消しました。`);
+  return cfg;
+}
+async function app() {
+  if (!readCfg()) { if (await setupFromClipboard()) await (await makeWidget('medium', '')).presentMedium(); return; }
+  const a = new Alert();
+  a.title = 'AIの使用量';
+  a.message = `ウィジェットの見た目を確かめられます（版 ${VERSION}）。`;
+  const looks = [['中', 'medium'], ['小', 'small'], ['大', 'large'], ['ロック画面（横長）', 'accessoryRectangular']];
+  for (const [name] of looks) a.addAction(`${name}の大きさで見る`);
+  a.addAction('コピーした鍵で入れ直す');
+  a.addDestructiveAction('この iPhone から鍵を消す');
+  a.addCancelAction('閉じる');
+  const i = await a.presentAlert();
+  if (i < 0) return;
+  if (i < looks.length) {
+    const fam = looks[i][1], w = await makeWidget(fam, '');
+    if (fam === 'small') await w.presentSmall(); else if (fam === 'large') await w.presentLarge(); else if (fam === 'medium') await w.presentMedium(); else await w.presentAccessoryRectangular();
+  } else if (i === looks.length) await setupFromClipboard();
+  else {
+    const c = new Alert();
+    c.title = '鍵を消しますか？'; c.message = 'ウィジェットに数字が出なくなります。もう一度使うときは、ページの「② 鍵をコピー」からやり直します。';
+    c.addDestructiveAction('消す'); c.addCancelAction('やめる');
+    if (await c.presentAlert() === 0) { Keychain.remove(KEYCHAIN); removeCache(); await say('消しました', 'この iPhone のウィジェット用の鍵と、覚えていた値を消しました。'); }
+  }
+}
+async function main() {
+  try {
+    if (config.runsInWidget) Script.setWidget(await makeWidget(config.widgetFamily || 'medium', args.widgetParameter));
+    else await app();
+  } catch (e) {
+    if (!config.runsInWidget) throw e;
+    const w = new ListWidget();
+    message(w, config.widgetFamily || 'medium', '表示できません', String(e && e.message || e));
+    Script.setWidget(w);
+  }
+  Script.complete();
+}
+
+// テスト（collector/test/widget.test.mjs）のときだけ、中の関数を渡して止まる
+if (typeof module === 'object' && module && /** @type {any} */ (module).ubTest) module.exports = { decrypt, gcmOpen, fromB64u, utf8, SBOX, encryptBlock, roundKeys, fingerprint, parseSetup, pageUrl, viewModel, refreshAt, left, nextSlot, stamp, clock, makeWidget, VERSION };
+else await main();
+</script>
 <script>
 {
   const NTFY = 'https://ntfy.sh';
@@ -333,6 +974,28 @@ a.svc.ext:focus-visible{outline:2px solid #7b8cff;outline-offset:-2px;border-rad
         { duration: total, iterations: Infinity });
     });
   }
+
+  // ウィジェット（Scriptable）にする: コードと、このページの URL ＋ # の設定（トピックと鍵）をクリップボードに入れる
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+    try { // 古い方法（クリップボードの API が使えないとき）
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.readOnly = true; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+      const done = document.execCommand('copy'); ta.remove(); return done;
+    } catch { return false; }
+  }
+  const say = (text, bad) => { $('wmsg').textContent = text; $('wmsg').classList.toggle('bad', Boolean(bad)); };
+  $('copy-code').addEventListener('click', async () => {
+    const done = await copyText($('widget-src').textContent.replace(/^\n/, ''));
+    say(done ? 'コードをコピーしました。Scriptable に貼り付けてください' : 'コピーできませんでした。もう一度押してください', !done);
+  });
+  $('copy-key').addEventListener('click', async () => {
+    const cfg = readConfig();
+    if (!cfg) { say('このブラウザには鍵がありません。ホーム画面の「AIの使用量」から開いて押してください', true); return; }
+    const done = await copyText(`${location.origin}${location.pathname}#t=${encodeURIComponent(cfg.t)}&k=${encodeURIComponent(cfg.k)}`);
+    say(done ? '鍵をコピーしました。Scriptable でスクリプトを実行してください' : 'コピーできませんでした。もう一度押してください', !done);
+  });
 
   $('reload').addEventListener('click', load);
   addEventListener('hashchange', load);
