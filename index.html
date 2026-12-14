@@ -49,10 +49,11 @@ button.spin{animation:spin .8s linear infinite}
 .name{position:relative;display:flex;align-items:center;gap:9px;font-size:17px;font-weight:700}
 .dot{position:absolute;z-index:1;left:calc(5px - var(--gut));top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--c);box-shadow:0 0 5px rgba(var(--cr),.35)}
 .plan{margin-left:auto;font-size:14px;font-weight:500;color:var(--mute)}
-/* Codex の下の Gemini の行: 使用量は集めず、公式の使用量のページを開くだけ（行全体がリンク。高さ44px以上） */
-a.svc.ext{display:flex;align-items:center;min-height:48px;padding-top:6px;padding-bottom:6px;color:inherit;text-decoration:none;-webkit-tap-highlight-color:rgba(255,255,255,.06)}
-a.svc.ext .name{flex:1}
+/* Codex の下の Gemini・Antigravity の行: 使用量は集めず、公式の画面を開くだけ（行全体がリンク。高さ44px以上）。.hint は2行目の短い説明 */
+a.svc.ext{display:flex;flex-wrap:wrap;align-items:center;min-height:48px;padding-top:6px;padding-bottom:6px;color:inherit;text-decoration:none;-webkit-tap-highlight-color:rgba(255,255,255,.06)}
+a.svc.ext .name{flex:1 1 100%} /* 1行をまるごと使う（説明 .hint は次の行へ折り返す。flex:1 だけだと名前の幅が 0 になる） */
 a.svc.ext .plan{color:#b8b9bf}
+a.svc.ext .hint{flex-basis:100%;margin-top:1px;font-size:12px;color:var(--mute)}
 a.svc.ext:active .name{opacity:.7}
 a.svc.ext:focus-visible{outline:2px solid #7b8cff;outline-offset:-2px;border-radius:8px}
 .w{display:grid;grid-template-columns:40px minmax(0,1fr) 50px;column-gap:10px;align-items:center;margin-top:8px}
@@ -122,6 +123,8 @@ button.wbtn:active{background:#34353b}
     <li>ホーム画面の何も無い所を長押し → 左上の「編集」→「ウィジェットを追加」（または「＋」）→「Scriptable」で大きさを選んで追加。追加したウィジェットを長押し →「ウィジェットを編集」→「Script」でいまのスクリプトを選ぶ</li>
     <li>ロック画面にも置けます（ロック画面を長押し →「カスタマイズ」→ ロック画面 → 時計の下の枠 →「Scriptable」）。丸い形は、ウィジェットの「Parameter」に <b>codex</b> と書くと Codex を出します（空なら Claude）</li>
   </ol>
+  <p class="wnote"><b>新しい版</b>（いまの最新は版 <span id="widget-ver">…</span>）: ウィジェットに「新しい版があります」と出たら、押して「入れ替える」。小さい形やロック画面のときは、Scriptable の一覧でこのスクリプトを押して実行 →「新しい版にする」。入れ替えたあとも、同じメニューの「前の版に戻す」で戻せます。</p>
+  <p class="wnote">Scriptable で実行したときの窓に「版 1」と出るときだけは、1回だけ手で入れ替えます: ①でコピー → Scriptable の一覧でスクリプトの右上の「…」を押して開く → 中の文を長押し →「すべてを選択」→「ペースト」→ 左上の「Done」。</p>
   <p class="wnote">鍵は iPhone のキーチェーンにだけ入ります。コピーした鍵は、スクリプトが読み取ったあと消します。ウィジェットを押すとこのページが開きます。ウィジェットの描き直しの間隔は iPhone が決めるので、数分〜数十分遅れることがあります（ウィジェットの「8:29 更新」のような時刻で分かります）。</p>
   <p class="wmsg" id="wmsg" role="status" aria-live="polite"></p>
 </details>
@@ -131,16 +134,22 @@ button.wbtn:active{background:#34353b}
 // ・鍵とトピックはこのコードに入っていない。iPhone のキーチェーン（Scriptable の Keychain）にだけ置く
 // ・データはページと同じく ntfy.sh から読み、AES-256-GCM で復号する（Scriptable には WebCrypto が無いので復号をここに書いてある。認証タグは必ず確かめる）
 // ・端末に覚える最後の値は使用率だけ（鍵・トピックは入れない。ページの端末の記憶と同じ）。iPhone のロック中にキーチェーンを読めないときは、これを「前回の値」として出す
-// ・自動では更新しない（新しい版はページからコピーし直す）
-const VERSION = 1;
+// ・新しい版: 正本はダッシュボードのページに埋め込んだこのコード（版は VERSION）。ウィジェットが12時間に1回ページの版を確かめ、
+//   新しければ「新しい版があります」と出す。入れ替えは Scriptable の中で、確かめの窓で押したときだけ（前の版を残し、戻せる）
+const VERSION = 2;
 const NTFY = 'https://ntfy.sh';
 const KEYCHAIN = 'usage-board-widget'; // キーチェーンの項目の名前（中身は {t: トピック, k: 鍵, u: ページの URL}）
 const CACHE = 'usage-board-widget-cache.json'; // 最後に読めた値 {id: 構成の目印, u: ページの URL, data}（鍵・トピックは入れない）
-const GEMINI_URL = 'https://gemini.google.com/usage';
-// 色はページと同じ（地は板の色、棒は緑 → 80% で琥珀 → 95% で赤）
-const P = { bg: '#121214', ink: '#eeeeef', mute: '#9a9ba1', track: '#2e2f34', edge: '#26272b', ok: '#3ddc84', warn: '#f5b83d', bad: '#ff5f57' };
+const UPDATE = 'usage-board-widget-update.json'; // ページの版を最後に確かめた時刻と、そのときの最新の版 {at, latest}
+const PREV = 'usage-board-widget-prev.js'; // 新しい版に入れ替える前のこのスクリプト（「前の版に戻す」で使う。Scriptable の一覧に出ない所に置く）
+const CHECK_EVERY = 12 * 3600; // ウィジェットがページの版を確かめる間隔（秒）
+const HEAD = '// AIの使用量 — iPhone のホーム画面・ロック画面のウィジェット'; // このコードの1行目の始まり（ページから読んだものがこのコードかを見分ける）
+// 使用量を集めないサービスは、公式の画面を開く行だけを置く（Gemini は使用量のページ。Antigravity はウェブアプリで、使用量はモデルの一覧の下の「使用方法を見る」）
+const LINKS = [['Gemini', 'https://gemini.google.com/usage', '#c58af9'], ['Antigravity', 'https://antigravity.google.com/', '#4fc3f7']];
+// 色はページと同じ（地は板の色、棒は緑 → 80% で琥珀 → 95% で赤）。fresh は「新しい版があります」
+const P = { bg: '#121214', ink: '#eeeeef', mute: '#9a9ba1', track: '#2e2f34', edge: '#26272b', ok: '#3ddc84', warn: '#f5b83d', bad: '#ff5f57', fresh: '#7cc4ff' };
 const SVC = { claude: '#e8875f', codex: '#7b8cff' };
-const NO_COLOR = '#c8c9ce', GEMINI_COLOR = '#c58af9';
+const NO_COLOR = '#c8c9ce';
 const PERIOD = { five_hour: '5時間', seven_day: '1週間', unknown: '不明' };
 const PLAN = { free: 'Free', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', team: 'Team', business: 'Business', enterprise: 'Enterprise', edu: 'Edu' };
 const CORE = ['five_hour', 'seven_day'];
@@ -287,7 +296,8 @@ function parseSetup(text) {
   try { return validCfg(c) ? c : null; } catch (e) { return null; }
 }
 const pageUrl = c => (c.u ? `${c.u}#t=${encodeURIComponent(c.t)}&k=${encodeURIComponent(c.k)}` : '');
-function cachePath() { const fm = FileManager.local(); return fm.joinPath(fm.libraryDirectory(), CACHE); }
+function libPath(name) { const fm = FileManager.local(); return fm.joinPath(fm.libraryDirectory(), name); }
+const cachePath = () => libPath(CACHE);
 function readCache() {
   try {
     const fm = FileManager.local(), p = cachePath();
@@ -297,7 +307,8 @@ function readCache() {
   } catch (e) { return null; }
 }
 function writeCache(c) { try { FileManager.local().writeString(cachePath(), JSON.stringify(c)); } catch (e) { /* 覚えられなくても表示は続ける */ } }
-function removeCache() { try { const fm = FileManager.local(), p = cachePath(); if (fm.fileExists(p)) fm.remove(p); } catch (e) { /* 無ければよい */ } }
+// 鍵を消すときに一緒に消す: 覚えた値と、版を確かめた記録（入れ替える前のコード PREV は、このスクリプトの控えなので残す）
+function removeCache() { for (const name of [CACHE, UPDATE]) { try { const fm = FileManager.local(), p = libPath(name); if (fm.fileExists(p)) fm.remove(p); } catch (e) { /* 無ければよい */ } } }
 
 // ---- 読み込み（ページの load() と同じ考え方）----
 function checkData(d) {
@@ -335,6 +346,77 @@ async function load(cfg) {
   else err = failure;
   return { data, err };
 }
+
+// ---- 新しい版（正本はダッシュボードのページに埋め込んだこのコード。入れ替えは Scriptable の中で、押したときだけ）----
+// ページの HTML から、埋め込んだコードとその版を取り出す。このコードの形でなければ null（ページが壊れている・別のページ）
+function pickCode(html) {
+  // \x3c は「<」（このコードはページの script 要素の中に置くので、< と script を続けて書かない）
+  const m = /\x3cscript type="text\/plain" id="widget-src">\n([\s\S]*?)\x3c\/script>/.exec(String(html || ''));
+  const code = m ? m[1] : '', v = /^const VERSION = (\d+);$/m.exec(code);
+  return v && code.startsWith(HEAD) && /\nelse await main\(\);\n$/.test(code) ? { code, version: Number(v[1]) } : null;
+}
+// 書き込む前に、文として読めるかを確かめる（Scriptable と同じく async 関数の中身として読む。動かしはしない）
+function parses(code) { try { new (Object.getPrototypeOf(async () => {}).constructor)(code); return true; } catch (e) { return false; } }
+async function fetchLatest(u) {
+  if (!/^https:\/\/[^\s#?]+$/.test(String(u || ''))) throw new Error('ページの URL が分かりません（ページの「② 鍵をコピー」から入れ直してください）');
+  const r = new Request(u); // # から後ろ（鍵）は付けない
+  r.timeoutInterval = 15;
+  r.headers = { 'Cache-Control': 'no-cache' };
+  let html;
+  try { html = await r.loadString(); } catch (e) { throw new Error('ページを読めません（電波を確かめてください）'); }
+  const st = r.response && r.response.statusCode;
+  if (typeof st === 'number' && st !== 200) throw new Error(`ページを読めません（${st}）`);
+  const got = pickCode(html);
+  if (!got) throw new Error('ページにこのウィジェットのコードが見つかりません');
+  return got;
+}
+function readUpdate() {
+  try {
+    const fm = FileManager.local(), p = libPath(UPDATE);
+    if (!fm.fileExists(p)) return null;
+    const u = JSON.parse(fm.readString(p));
+    return u && Number.isFinite(u.at) && Number.isInteger(u.latest) ? u : null;
+  } catch (e) { return null; }
+}
+function writeUpdate(at, latest) { try { FileManager.local().writeString(libPath(UPDATE), JSON.stringify({ at, latest })); } catch (e) { /* 覚えられなくても表示は続ける */ } }
+// ウィジェットから: 12時間に1回だけページを読み、最新の版を覚える（読めなければ1時間後にもう一度）。返すのは知っている最新の版
+async function latestVersion(u, now) {
+  const kept = readUpdate(), known = kept ? kept.latest : 0;
+  if (kept && now >= kept.at && now - kept.at < CHECK_EVERY) return known;
+  try { const got = await fetchLatest(u); writeUpdate(now, got.version); return got.version; } catch (e) { writeUpdate(now - CHECK_EVERY + 3600, known); return known; }
+}
+// 「新しい版があります」を押したときに、このスクリプトを開いて入れ替えの窓を出す URL（作れなければ空）
+function runUrl() { try { const u = String(URLScheme.forRunningScript()); return `${u}${u.includes('?') ? '&' : '?'}update=1`; } catch (e) { return ''; } }
+// このスクリプトのファイルの場所（Scriptable の module.filename。テストの代わりの部品では module の形が違うので any で読む）
+const scriptPath = () => { const f = /** @type {any} */ (module).filename; return typeof f === 'string' ? f : ''; };
+// このスクリプトのファイルを扱う道具（iCloud に置いているなら iCloud のほう）
+function scriptFm() {
+  try { const fm = FileManager.iCloud(); if (scriptPath().startsWith(fm.documentsDirectory())) return fm; } catch (e) { /* iCloud を使っていない */ }
+  return FileManager.local();
+}
+const versionOf = code => { const v = /^const VERSION = (\d+);$/m.exec(String(code)); return v ? Number(v[1]) : 0; };
+// 新しい版を書き込む。いまのファイルは丸ごと PREV に残す。Scriptable が先頭に足す設定の行（アイコンの色など）はそのまま残す
+function install(next) {
+  const fm = scriptFm(), p = scriptPath();
+  if (!/\.js$/.test(p) || !fm.fileExists(p)) throw new Error('このスクリプトのファイルが見つかりません');
+  const cur = fm.readString(p), i = cur.indexOf(HEAD), head = i > 0 ? cur.slice(0, i) : '';
+  if (i < 0 || !/^((\/\/[^\n]*)?\n)*$/.test(head)) throw new Error('このスクリプトの中身が変わっているので、書き換えません。ページの「① コードをコピー」から入れ直してください');
+  const lfm = FileManager.local(), b = libPath(PREV);
+  lfm.writeString(b, cur);
+  if (lfm.readString(b) !== cur) throw new Error('いまの版を残せませんでした（書き換えていません）');
+  fm.writeString(p, head + next.code);
+  if (fm.readString(p) !== head + next.code) { fm.writeString(p, cur); throw new Error('書き込めませんでした（元のままです）'); }
+}
+// 前の版に戻す（残しておいたファイルをそのまま書き戻し、残しは消す）
+function restore() {
+  const lfm = FileManager.local(), b = libPath(PREV), fm = scriptFm(), p = scriptPath();
+  const old = lfm.fileExists(b) ? lfm.readString(b) : '';
+  if (!old.includes(HEAD) || !p || !fm.fileExists(p)) throw new Error('前の版が見つかりません');
+  fm.writeString(p, old);
+  if (fm.readString(p) !== old) throw new Error('書き込めませんでした（前の版は残っています）');
+  lfm.remove(b);
+}
+const prevVersion = () => { try { const fm = FileManager.local(), b = libPath(PREV); return fm.fileExists(b) ? versionOf(fm.readString(b)) : 0; } catch (e) { return 0; } };
 
 // ---- 表示する中身（ページの render() と同じ決まり）----
 const pad = n => String(n).padStart(2, '0');
@@ -483,6 +565,8 @@ function resetLine(parent, x, size, prefix, opacity) {
   r.addSpacer();
   return r;
 }
+// 「新しい版があります」。押すと Scriptable でこのスクリプトが開き、入れ替えの窓が出る（中・大の形だけ、部分ごとに押せる）
+function freshNote(parent, vm, size) { const s = hrow(parent, 0); if (vm.run) s.url = vm.run; txt(s, '新しい版があります ›', size, P.fresh, 'bold'); return s; }
 // ホーム画面のウィジェットの大きさ（pt）。iPhone 14 など幅390の機種を基準に、ほかの幅は近い値
 function sizes() {
   let w = 390;
@@ -509,13 +593,16 @@ function small(w, vm, z) {
     }
   });
   w.addSpacer();
-  line(w, vm.short || vm.upd, 9, vm.warn ? P.warn : P.mute);
+  // 新しい版があるときは、更新の時刻の前に一言（止まっている・読めないなどの知らせがあれば、そちらを出す）
+  const fresh = !vm.short && vm.newer;
+  line(w, vm.short || (fresh ? `新しい版あり・${vm.upd}` : vm.upd), 9, vm.warn ? P.warn : fresh ? P.fresh : P.mute);
 }
 function medium(w, vm, z) {
   w.setPadding(11, 14, 9, 14);
   const colW = Math.floor((z.medium - 28 - 16) / 2);
   const top = hrow(w, 6);
-  txt(top, vm.short || 'AIの使用量', 12, vm.short ? P.warn : P.ink, 'bold');
+  if (!vm.short && vm.newer) freshNote(top, vm, 12);
+  else txt(top, vm.short || 'AIの使用量', 12, vm.short ? P.warn : P.ink, 'bold');
   top.addSpacer();
   txt(top, vm.upd, 11, vm.warn ? P.warn : P.mute);
   w.addSpacer(5);
@@ -544,10 +631,10 @@ function large(w, vm, z) {
   w.setPadding(14, 14, 12, 14);
   const inner = z.medium - 28, labW = 40, pctW = 48, barW = inner - labW - pctW - 16;
   const top = hrow(w, 6);
-  txt(top, 'AIの使用量', 16, P.ink, 'bold');
+  if (vm.newer) freshNote(top, vm, 14); else txt(top, 'AIの使用量', 16, P.ink, 'bold'); // 止まっている等の知らせは下の帯に出るので、見出しの所に出す
   top.addSpacer();
   txt(top, vm.upd, 12, vm.warn ? P.warn : P.mute);
-  // 帯・エラー・注記の行の数。少ないときは間を広げ、多いときは Gemini の行を出さない（はみ出さないように）
+  // 帯・エラー・注記の行の数。少ないときは間を広げ、多いときは Gemini・Antigravity の行を出さない（はみ出さないように）
   const notes = vm.services.reduce((n, s) => n + (s.error ? 1 : 0) + (s.oldNote ? 1 : 0) + [s.miss, s.credits, s.more > 0].filter(Boolean).length
     + s.windows.filter(x => x.sub).length + s.windows.filter(x => x.staleNote).length, vm.status ? 2 : 0);
   const gap = notes <= 1 ? 10 : 6, sep = notes <= 1 ? 9 : 7;
@@ -576,15 +663,19 @@ function large(w, vm, z) {
     }
     for (const note of [s.miss, s.credits, s.more > 0 ? `ほかに${s.more}枠（ページで見られます）` : '']) if (note) { w.addSpacer(2); line(w, note, 10, P.mute); }
   }
-  // Codex の下に Gemini の使用量ページを開く行（使用量は集めない）
+  // Codex の下に、使用量を集めないサービスの公式の画面を開く行（Gemini・Antigravity を半分ずつ並べ、押した側が開く）
   if (notes <= 1) {
     w.addSpacer(sep); img(w, lineImg(inner), inner, 1); w.addSpacer(sep);
-    const g = hrow(w, 5);
-    g.url = GEMINI_URL;
-    img(g, dotImg(8, GEMINI_COLOR), 8, 8);
-    txt(g, 'Gemini', 15, P.ink, 'semibold');
-    g.addSpacer();
-    txt(g, '使用量を開く ↗', 12, '#b8b9bf', 'medium');
+    const row = hrow(w, 12), half = Math.floor((inner - 12) / 2);
+    for (const [name, url, color] of LINKS) {
+      const g = hrow(row, 5);
+      g.size = new Size(half, 0);
+      g.url = url;
+      img(g, dotImg(8, color), 8, 8);
+      txt(g, name, 14, P.ink, 'semibold');
+      g.addSpacer();
+      txt(g, '使用量 ↗', 11, '#b8b9bf', 'medium');
+    }
   }
   w.addSpacer();
 }
@@ -655,15 +746,22 @@ function message(w, family, title, body) {
 
 async function makeWidget(family, param) {
   const w = new ListWidget();
-  const nowMs = Date.now(), cfg = readCfg();
-  let data = null, err = '', url = '';
-  if (cfg) { ({ data, err } = await load(cfg)); url = pageUrl(cfg); } else {
+  const nowMs = Date.now(), now = Math.floor(nowMs / 1000), cfg = readCfg();
+  let data = null, err = '', url = '', latest = 0;
+  if (cfg) {
+    // 使用量と、新しい版の有無（ページを読むのは12時間に1回だけ）を一緒に読む
+    const [r, v] = await Promise.all([load(cfg), latestVersion(cfg.u, now)]);
+    ({ data, err } = r); latest = v; url = pageUrl(cfg);
+  } else {
     // 鍵を読めない。前回の値を覚えていれば、iPhone のロック中（キーチェーンを読めない間）とみて、それを出す（鍵を消したときは値も消している）
     const kept = readCache();
     if (!kept) { message(w, family, '設定が必要です', 'Scriptable でこのスクリプトを1回実行して、鍵を入れてください'); return w; }
     data = kept.data; err = 'ロック中は前回の値（鍵を読めないため）'; url = kept.u;
+    latest = (readUpdate() || { latest: 0 }).latest; // ロック中は通信せず、覚えている版だけ見る
   }
-  const vm = viewModel(data, err, Math.floor(nowMs / 1000));
+  const vm = viewModel(data, err, now);
+  vm.newer = latest > VERSION ? latest : 0; // 知っている最新の版が、いまの版より新しい
+  vm.run = vm.newer ? runUrl() : '';
   if (url) w.url = url; // 押すとダッシュボードのページが開く
   w.refreshAfterDate = cfg ? refreshAt(vm, nowMs) : new Date(nowMs + 300_000); // ロックが外れたら早めに読み直す
   if (vm.empty) { message(w, family, vm.err, '少し待ってから、もう一度見てください'); return w; }
@@ -698,14 +796,44 @@ async function setupFromClipboard() {
   await say('設定しました', `${r.data ? '' : `いまは読めませんでした（${r.err}）。鍵は保存したので、あとで表示されます。\n`}${HOW_TO_ADD}「${Script.name()}」を選んでください。コピーした鍵は消しました。`);
   return cfg;
 }
+// 新しい版にする: ページのコードを読み、版・形・文として読めるかを確かめ、押したときだけ書き換える
+async function updateFlow() {
+  const cfg = readCfg();
+  let next;
+  try { next = await fetchLatest(cfg ? cfg.u : ''); } catch (e) { await say('新しい版を確かめられません', String(e && e.message || e)); return; }
+  writeUpdate(Math.floor(Date.now() / 1000), next.version);
+  if (next.version <= VERSION) { await say('いまの版が最新です', `版 ${VERSION} です。新しい版が出たら、ウィジェットに「新しい版があります」と出ます。`); return; }
+  if (!parses(next.code)) { await say('新しい版を入れられません', 'ページのコードを読み取れませんでした。書き換えていないので、いまの版のまま使えます。'); return; }
+  const c = new Alert();
+  c.title = `版 ${next.version} にしますか？`;
+  c.message = `ダッシュボードのページから新しいコードを読みました（いまは版 ${VERSION}）。このスクリプトを書き換えます。いまの版は残すので、このメニューの「前の版に戻す」で戻せます。`;
+  c.addAction('入れ替える'); c.addCancelAction('やめる');
+  if (await c.presentAlert() !== 0) return;
+  try { install(next); } catch (e) { await say('入れ替えられませんでした', String(e && e.message || e)); return; }
+  await say(`版 ${next.version} にしました`, 'ウィジェットは、iPhone が次に描き直したときに新しくなります（数分〜数十分）。');
+}
+async function restoreFlow(pv) {
+  const c = new Alert();
+  c.title = `版 ${pv} に戻しますか？`;
+  c.message = `いまの版 ${VERSION} を、入れ替える前の版 ${pv} に戻します。新しい版には、あとでまた入れ替えられます。`;
+  c.addAction('戻す'); c.addCancelAction('やめる');
+  if (await c.presentAlert() !== 0) return;
+  try { restore(); } catch (e) { await say('戻せませんでした', String(e && e.message || e)); return; }
+  await say(`版 ${pv} に戻しました`, 'ウィジェットは、iPhone が次に描き直したときに戻ります。');
+}
 async function app() {
   if (!readCfg()) { if (await setupFromClipboard()) await (await makeWidget('medium', '')).presentMedium(); return; }
+  // ウィジェットの「新しい版があります」から開いたとき（URL の update=1）は、すぐ入れ替えの窓へ
+  if (String((args.queryParameters || {}).update) === '1') { await updateFlow(); return; }
+  const kept = readUpdate(), known = kept && kept.latest > VERSION ? kept.latest : 0, pv = prevVersion();
   const a = new Alert();
   a.title = 'AIの使用量';
-  a.message = `ウィジェットの見た目を確かめられます（版 ${VERSION}）。`;
+  a.message = `ウィジェットの見た目を確かめられます（版 ${VERSION}）。${known ? `\n新しい版（版 ${known}）があります。` : ''}`;
   const looks = [['中', 'medium'], ['小', 'small'], ['大', 'large'], ['ロック画面（横長）', 'accessoryRectangular']];
   for (const [name] of looks) a.addAction(`${name}の大きさで見る`);
   a.addAction('コピーした鍵で入れ直す');
+  a.addAction(known ? `新しい版（版 ${known}）にする` : '新しい版を確かめる');
+  if (pv) a.addAction(`前の版（版 ${pv}）に戻す`);
   a.addDestructiveAction('この iPhone から鍵を消す');
   a.addCancelAction('閉じる');
   const i = await a.presentAlert();
@@ -714,6 +842,8 @@ async function app() {
     const fam = looks[i][1], w = await makeWidget(fam, '');
     if (fam === 'small') await w.presentSmall(); else if (fam === 'large') await w.presentLarge(); else if (fam === 'medium') await w.presentMedium(); else await w.presentAccessoryRectangular();
   } else if (i === looks.length) await setupFromClipboard();
+  else if (i === looks.length + 1) await updateFlow();
+  else if (pv && i === looks.length + 2) await restoreFlow(pv);
   else {
     const c = new Alert();
     c.title = '鍵を消しますか？'; c.message = 'ウィジェットに数字が出なくなります。もう一度使うときは、ページの「② 鍵をコピー」からやり直します。';
@@ -735,7 +865,7 @@ async function main() {
 }
 
 // テスト（collector/test/widget.test.mjs）のときだけ、中の関数を渡して止まる
-if (typeof module === 'object' && module && /** @type {any} */ (module).ubTest) module.exports = { decrypt, gcmOpen, fromB64u, utf8, SBOX, encryptBlock, roundKeys, fingerprint, parseSetup, pageUrl, viewModel, refreshAt, left, nextSlot, stamp, clock, makeWidget, VERSION };
+if (typeof module === 'object' && module && /** @type {any} */ (module).ubTest) module.exports = { decrypt, gcmOpen, fromB64u, utf8, SBOX, encryptBlock, roundKeys, fingerprint, parseSetup, pageUrl, viewModel, refreshAt, left, nextSlot, stamp, clock, makeWidget, VERSION, HEAD, LINKS, CHECK_EVERY, pickCode, parses, versionOf };
 else await main();
 </script>
 <script>
@@ -744,8 +874,10 @@ else await main();
   // サービスの色（そのままの色と、rgba() で薄めるための rgb）
   const COLOR = { claude: ['#e8875f', '232,135,95'], codex: ['#7b8cff', '123,140,255'] };
   const NO_COLOR = ['#c8c9ce', '200,201,206'];
-  // Gemini は使用量を集めない。公式の使用量のページを開く行だけを置く（新しいタブで開き、ホーム画面のアプリの画面は残す）
+  // Gemini・Antigravity は使用量を集めない。公式の画面を開く行だけを置く（新しいタブで開き、ホーム画面のアプリの画面は残す）
   const GEMINI = { url: 'https://gemini.google.com/usage', color: ['#c58af9', '197,138,249'] };
+  // Antigravity は使用量だけのページが無いので、公式のウェブアプリを開く（使用量はモデルを選ぶ所の「使用方法を見る」。2026-12-14 に利用者の iPhone で確かめた）
+  const AG = { url: 'https://antigravity.google.com/', color: ['#4fc3f7', '79,195,247'] };
   const PERIOD = { five_hour: '5時間', seven_day: '1週間', unknown: '不明' };
   const PLAN = { free: 'Free', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', team: 'Team', business: 'Business', enterprise: 'Enterprise', edu: 'Edu' };
   const $ = id => document.getElementById(id);
@@ -919,7 +1051,10 @@ else await main();
       return `<section class="svc${s.ok ? '' : ' stale'}" style="--c:${c};--cr:${cr}">${head}${msg}${rows}${miss}${credits}</section>`;
     }).join('')
       + `<a class="svc ext" id="gemini" href="${GEMINI.url}" target="_blank" rel="noopener noreferrer" style="--c:${GEMINI.color[0]};--cr:${GEMINI.color[1]}">`
-      + `<span class="name"><span class="dot"></span>Gemini<span class="plan">使用量を開く <span aria-hidden="true">↗</span></span></span></a>`;
+      + `<span class="name"><span class="dot"></span>Gemini<span class="plan">使用量を開く <span aria-hidden="true">↗</span></span></span></a>`
+      + `<a class="svc ext" id="antigravity" href="${AG.url}" target="_blank" rel="noopener noreferrer" style="--c:${AG.color[0]};--cr:${AG.color[1]}">`
+      + `<span class="name"><span class="dot"></span>Antigravity<span class="plan">使用量を開く <span aria-hidden="true">↗</span></span></span>`
+      + `<span class="hint">開いたら、モデルを選ぶ所の「使用方法を見る」</span></a>`;
     $('foot').textContent = paused ? '' : '10分ごとに更新しています（0時〜6時は1時間ごと）';
     wire();
   }
@@ -937,7 +1072,7 @@ else await main();
   let wireKey = '';
   function wire() {
     const panel = $('panel'), svg = $('wires'), layer = $('sparks');
-    const dots = [...$('list').querySelectorAll('.svc:not(.ext) .dot')]; // リンクだけの行（Gemini）はつながない
+    const dots = [...$('list').querySelectorAll('.svc:not(.ext) .dot')]; // リンクだけの行（Gemini・Antigravity）はつながない
     const still = !document.body.animate || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const box = panel.getBoundingClientRect();
     const n1 = v => Math.round(v * 2) / 2;
@@ -986,6 +1121,8 @@ else await main();
     } catch { return false; }
   }
   const say = (text, bad) => { $('wmsg').textContent = text; $('wmsg').classList.toggle('bad', Boolean(bad)); };
+  // ウィジェットの最新の版（このページに埋め込んだコードの VERSION。ウィジェットもこれを読んで「新しい版があります」を出す）
+  $('widget-ver').textContent = (/^const VERSION = (\d+);$/m.exec($('widget-src').textContent) || [])[1] || '不明';
   $('copy-code').addEventListener('click', async () => {
     const done = await copyText($('widget-src').textContent.replace(/^\n/, ''));
     say(done ? 'コードをコピーしました。Scriptable に貼り付けてください' : 'コピーできませんでした。もう一度押してください', !done);
