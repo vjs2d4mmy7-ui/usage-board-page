@@ -51,8 +51,9 @@ button.spin{animation:spin .8s linear infinite}
 .plan{margin-left:auto;font-size:14px;font-weight:500;color:var(--mute)}
 /* Codex の下の Gemini・Antigravity の行: 使用量は集めず、公式の画面を開くだけ（行全体がリンク。高さ44px以上）。.hint は2行目の短い説明 */
 a.svc.ext{display:flex;flex-wrap:wrap;align-items:center;min-height:48px;padding-top:6px;padding-bottom:6px;color:inherit;text-decoration:none;-webkit-tap-highlight-color:rgba(255,255,255,.06)}
-a.svc.ext .name{flex:1 1 100%} /* 1行をまるごと使う（説明 .hint は次の行へ折り返す。flex:1 だけだと名前の幅が 0 になる） */
-a.svc.ext .plan{color:#b8b9bf}
+a.svc.ext .name{flex:1 1 100%;flex-wrap:wrap;row-gap:0} /* 1行をまるごと使う（説明 .hint は次の行へ折り返す。flex:1 だけだと名前の幅が 0 になる） */
+a.svc.ext .dot{top:.725em} /* 点は名前の1行目の真ん中（行の高さ 1.45 の半分）。折り返しても名前の横に残る */
+a.svc.ext .plan{color:#b8b9bf;white-space:nowrap} /* 文字を大きくして入りきらないときは「使用量を開く ↗」ごと次の行へ（1文字ずつ縦に並ばないように） */
 a.svc.ext .hint{flex-basis:100%;margin-top:1px;font-size:12px;color:var(--mute)}
 a.svc.ext:active .name{opacity:.7}
 a.svc.ext:focus-visible{outline:2px solid #7b8cff;outline-offset:-2px;border-radius:8px}
