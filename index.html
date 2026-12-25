@@ -18,7 +18,7 @@
    PICTURE: 横いっぱいの細い棒（緑→80%で琥珀→95%で赤）。左の細い導線が、更新のランプから Claude の点までをつなぐ
    COLOUR: 地は黒（有機ELで電池に優しい）、板 #121214。導線と流れる光はごく薄く、主役の数字の邪魔をしない
    TYPE: 端末の日本語書体、数字は等幅
-   LAYOUT: 1列。上に題・更新時刻・読み直し、下へ Claude → Gemini・Antigravity（リンクだけ）→ Codex。左端の細い列は導線だけに使う */
+   LAYOUT: 1列。上に題・更新時刻・読み直し、下へ Claude → Gemini（リンクだけ）→ Antigravity → Codex。左端の細い列は導線だけに使う */
 :root{color-scheme:dark;--bg:#000;--panel:#121214;--edge:#26272b;--wire:#25262a;--ink:#eeeeef;--mute:#9a9ba1;--track:#2e2f34;
   --ok:#3ddc84;--warn:#f5b83d;--bad:#ff5f57;--gut:22px}
 *{box-sizing:border-box;min-width:0}
@@ -49,7 +49,7 @@ button.spin{animation:spin .8s linear infinite}
 .name{position:relative;display:flex;align-items:center;gap:9px;font-size:17px;font-weight:700}
 .dot{position:absolute;z-index:1;left:calc(5px - var(--gut));top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--c);box-shadow:0 0 5px rgba(var(--cr),.35)}
 .plan{margin-left:auto;font-size:14px;font-weight:500;color:var(--mute)}
-/* Claude の下の Gemini・Antigravity の行: 使用量は集めず、公式の画面を開くだけ（行全体がリンク。高さ44px以上）。.hint は2行目の短い説明 */
+/* Claude の下の Gemini の行（Antigravity も、値がまだ無いとき）: 使用量は集めず、公式の画面を開くだけ（行全体がリンク。高さ44px以上）。.hint は2行目の短い説明 */
 a.svc.ext{display:flex;flex-wrap:wrap;align-items:center;min-height:48px;padding-top:6px;padding-bottom:6px;color:inherit;text-decoration:none;-webkit-tap-highlight-color:rgba(255,255,255,.06)}
 a.svc.ext .name{flex:1 1 100%;flex-wrap:wrap;row-gap:0} /* 1行をまるごと使う（説明 .hint は次の行へ折り返す。flex:1 だけだと名前の幅が 0 になる） */
 a.svc.ext .dot{top:.725em} /* 点は名前の1行目の真ん中（行の高さ 1.45 の半分）。折り返しても名前の横に残る */
@@ -65,6 +65,15 @@ a.svc.ext:focus-visible{outline:2px solid #7b8cff;outline-offset:-2px;border-rad
 .lbl{font-size:14px;color:var(--ink)}
 .sub{font-size:13px;color:var(--mute);margin-top:8px}
 .sub+.w{margin-top:2px}
+/* Antigravity の値の欄（.ag）と、その中の2つの系統の見出し（Gemini系・Claude/GPT系）。.pct.none は値の無い枠の「—」 */
+.svc.ag .name{flex-wrap:wrap;row-gap:0}
+.svc.ag .name .dot{top:.725em}
+.svc.ag .plan{white-space:nowrap} /* 文字を大きくしたとき、「○時点」は1文字ずつ折れずに次の行へ */
+.grp{font-size:13px;line-height:1.3;color:#b8b9bf;margin-top:10px}
+.name+.grp,.old+.grp{margin-top:6px}
+.grp+.w{margin-top:3px}
+.pct.none{color:var(--mute)}
+.err a{display:inline-flex;align-items:center;min-height:44px;color:#b8b9bf}
 .bar{height:8px;border-radius:4px;background:var(--track);overflow:hidden}
 .fill{height:100%;border-radius:4px;background:var(--ok);transition:width .5s ease}
 .pct{text-align:right;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
@@ -74,6 +83,10 @@ a.svc.ext:focus-visible{outline:2px solid #7b8cff;outline-offset:-2px;border-rad
 .d .k{grid-column:2;color:var(--mute);white-space:nowrap}
 .d .nw{white-space:nowrap}
 .d .v.lim{color:var(--bad)}
+/* 幅の狭い画面・文字を大きくしたとき: 「（予定を過ぎました・未確認）」は途中で折り返して、板の中に収める */
+@media (max-width:374px){.d .nw+.nw{display:inline-block;white-space:normal}}
+/* 文字をとても大きくしたとき（Safari の「ぁあ」で200%など）: リセットの時刻が板の外へはみ出さないように、見出しと時刻を縦に並べる */
+@media (max-width:250px){.d{grid-template-columns:minmax(0,1fr)}.d .k,.d .v{grid-column:1}header{flex-wrap:wrap;row-gap:0}h1{flex-basis:100%}.led{top:11px}.upd{flex:1}}
 .err{color:var(--bad);font-size:14px;margin-top:6px}
 .old{color:var(--mute);font-size:13px;margin-top:2px}
 .stale .w,.stale .d,.w.old,.d.old{opacity:.45}
@@ -126,7 +139,7 @@ button.wbtn:active{background:#34353b}
     <li><button type="button" class="wbtn" id="copy-code">① コードをコピー</button>Scriptable を開き、右上の「＋」→ 白い所を長押しして「ペースト」→ 左上の「Done」。名前は上の「Untitled Script」を押すと変えられます（例: AIの使用量）</li>
     <li><button type="button" class="wbtn" id="copy-key">② 鍵をコピー</button>Scriptable の一覧で、いま作ったスクリプトを押して実行 →「ペーストを許可」。「設定しました」と出れば済みです</li>
     <li>ホーム画面の何も無い所を長押し → 左上の「編集」→「ウィジェットを追加」（または「＋」）→「Scriptable」で大きさを選んで追加。追加したウィジェットを長押し →「ウィジェットを編集」→「Script」でいまのスクリプトを選ぶ</li>
-    <li>ロック画面にも置けます（ロック画面を長押し →「カスタマイズ」→ ロック画面 → 時計の下の枠 →「Scriptable」）。丸い形は、ウィジェットの「Parameter」に <b>codex</b> と書くと Codex を出します（空なら Claude）</li>
+    <li>ロック画面にも置けます（ロック画面を長押し →「カスタマイズ」→ ロック画面 → 時計の下の枠 →「Scriptable」）。丸い形は、ウィジェットの「Parameter」に <b>antigravity</b> と書くと Antigravity、<b>codex</b> と書くと Codex を出します（空なら Claude）。ロック画面の Antigravity は、Gemini系と Claude/GPT系の多い方の％です</li>
   </ol>
   <p class="wnote"><b>新しい版</b>（いまの最新は版 <span id="widget-ver">…</span>）: ウィジェットに「新しい版があります」と出たら、押して「入れ替える」。小さい形やロック画面のときは、Scriptable の一覧でこのスクリプトを押して実行 →「新しい版にする」。入れ替えたあとも、同じメニューの「前の版に戻す」で戻せます。</p>
   <p class="wnote">Scriptable で実行したときの窓に「版 1」と出るときだけは、1回だけ手で入れ替えます: ①でコピー → Scriptable の一覧でスクリプトの右上の「…」を押して開く → 中の文を長押し →「すべてを選択」→「ペースト」→ 左上の「Done」。</p>
@@ -141,7 +154,7 @@ button.wbtn:active{background:#34353b}
 // ・端末に覚える最後の値は使用率だけ（鍵・トピックは入れない。ページの端末の記憶と同じ）。iPhone のロック中にキーチェーンを読めないときは、これを「前回の値」として出す
 // ・新しい版: 正本はダッシュボードのページに埋め込んだこのコード（版は VERSION）。ウィジェットが12時間に1回ページの版を確かめ、
 //   新しければ「新しい版があります」と出す。入れ替えは Scriptable の中で、確かめの窓で押したときだけ（前の版を残し、戻せる）
-const VERSION = 3;
+const VERSION = 4;
 const NTFY = 'https://ntfy.sh';
 const KEYCHAIN = 'usage-board-widget'; // キーチェーンの項目の名前（中身は {t: トピック, k: 鍵, u: ページの URL}）
 const CACHE = 'usage-board-widget-cache.json'; // 最後に読めた値 {id: 構成の目印, u: ページの URL, data}（鍵・トピックは入れない）
@@ -149,11 +162,13 @@ const UPDATE = 'usage-board-widget-update.json'; // ページの版を最後に�
 const PREV = 'usage-board-widget-prev.js'; // 新しい版に入れ替える前のこのスクリプト（「前の版に戻す」で使う。Scriptable の一覧に出ない所に置く）
 const CHECK_EVERY = 12 * 3600; // ウィジェットがページの版を確かめる間隔（秒）
 const HEAD = '// AIの使用量 — iPhone のホーム画面・ロック画面のウィジェット'; // このコードの1行目の始まり（ページから読んだものがこのコードかを見分ける）
-// 使用量を集めないサービスは、公式の画面を開く行だけを置く（Gemini は使用量のページ。Antigravity はウェブアプリで、使用量はモデルの一覧の下の「使用方法を見る」）
+// 使用量を集めないサービスは、公式の画面を開く行だけを置く（Gemini は使用量のページ。Antigravity はウェブアプリで、使用量はモデルの一覧の下の「使用方法を見る」。
+// Antigravity の値が届いているときは、行の代わりに値を出す）
 const LINKS = [['Gemini', 'https://gemini.google.com/usage', '#c58af9'], ['Antigravity', 'https://antigravity.google.com/', '#4fc3f7']];
 // 色はページと同じ（地は板の色、棒は緑 → 80% で琥珀 → 95% で赤）。fresh は「新しい版があります」
 const P = { bg: '#121214', ink: '#eeeeef', mute: '#9a9ba1', track: '#2e2f34', edge: '#26272b', ok: '#3ddc84', warn: '#f5b83d', bad: '#ff5f57', fresh: '#7cc4ff' };
-const SVC = { claude: '#e8875f', codex: '#7b8cff' };
+const SVC = { claude: '#e8875f', codex: '#7b8cff', antigravity: '#4fc3f7' };
+const AG_GROUP = { ag_gemini: 'Gemini系', ag_3p: 'Claude/GPT系' }; // Antigravity の2つの系統（枠が別々。ページと同じ呼び方）
 const NO_COLOR = '#c8c9ce';
 const BELOW = ['codex']; // 大の形で、Gemini・Antigravity の行より下に置くサービス（ページと同じ。Codex は解約したので、2026-12-24 の依頼で下げた）
 const PERIOD = { five_hour: '5時間', seven_day: '1週間', unknown: '不明' };
@@ -490,6 +505,25 @@ function svcModel(s, tz, now, unsure) {
     until: until.length ? Math.max(...until) : null,
   };
 }
+// Antigravity: 2つの系統（枠が別々）を1つのサービスにまとめる。groups が系統ごとの枠、windows は期間ごとに多い方の枠（場所の小さいロック画面の形で使う）。
+// 1時間に1回ほどしか読まないので「いつの値か」を持ち、読んだあとで回復の時刻を過ぎた枠は「回復済み」と言い切らない
+function agModel(list, tz, now, unsure) {
+  const groups = list.map(s => {
+    const all = (Array.isArray(s.windows) ? s.windows : []).filter(w => w && CORE.includes(w.id));
+    const windows = all.map(w => winModel(s.ok ? w : { ...w, stale: true }, tz, now, unsure || w.resetsAt > s.dataAt)), name = AG_GROUP[s.id] || String(s.name || '');
+    const t = s.dataAt ? clock(s.dataAt, tz, now) : '', ends = windows.filter(x => x.lim && x.future).map(x => x.at);
+    // head: 取れない系統があるときは、系統ごとに「いつの値か」を見出しに付ける（2つで違うため）
+    return { name, ok: Boolean(s.ok), windows, dataAt: s.dataAt || 0, head: list.every(v => v.ok) || !t ? name : `${name}・${t} ${s.ok ? '時点' : 'の値'}`, until: ends.length ? Math.max(...ends) : null };
+  });
+  const bad = list.find(s => !s.ok), fails = groups.filter(g => !g.ok), old = fails.filter(g => g.dataAt).map(g => g.dataAt), at = Math.max(0, ...list.map(s => Number(s.dataAt) || 0));
+  const windows = CORE.map(id => groups.flatMap(g => g.windows).filter(x => x.id === id).sort((a, b) => (b.known - a.known) || b.pct - a.pct || (b.at || 0) - (a.at || 0))[0]).filter(Boolean); // 同じ％なら、回復の遅いほう
+  return {
+    id: 'antigravity', name: 'Antigravity', color: SVC.antigravity, plan: '', ok: !bad, error: bad ? `取得できません：${bad.error || '不明'}` : '', oldNote: '',
+    // 小・ロック画面の下の行: 取れなかった系統（全部なら Antigravity）と、残っている値の時刻（2つで違えば古いほう）
+    failNote: bad ? `${fails.length < groups.length ? fails[0].name : 'Antigravity'} 取得できず${old.length ? `・${clock(Math.min(...old), tz, now)} の値` : ''}` : '',
+    ended: false, asOf: at ? `${clock(at, tz, now)} 時点` : '', groups: at ? groups : [], windows, more: 0, miss: '', credits: '', until: Math.max(0, ...groups.map(g => g.until || 0)) || null,
+  };
+}
 function viewModel(data, err, now) {
   if (!data) return { empty: true, err: err || 'データがありません', services: [] };
   const tz = typeof data.tz === 'string' && data.tz ? data.tz : 'Asia/Tokyo';
@@ -497,13 +531,17 @@ function viewModel(data, err, now) {
   // 次に来るはずの更新から15分（＋実行の1分）過ぎても来なければ「止まっています」
   const late = !paused && now > nextSlot(data.updatedAt, tz) + 16 * 60;
   const ago = Math.max(0, Math.round((now - data.updatedAt) / 60)), agoText = ago >= 120 ? `${Math.floor(ago / 60)}時間` : `${ago}分`;
+  const services = data.services.filter(s => s && typeof s === 'object').map(s => svcModel(s, tz, now, late || paused || !s.ok));
+  // Antigravity の値は、ページと同じく Codex の上に入れる
+  const ag = (Array.isArray(data.antigravity) ? data.antigravity : []).filter(s => s && typeof s === 'object');
+  if (ag.length) { const i = services.findIndex(s => BELOW.includes(s.id)); services.splice(i < 0 ? services.length : i, 0, agModel(ag, tz, now, late || paused)); }
   return {
     empty: false, tz, now, paused, late, err, warn: Boolean(err) || late, updatedAt: data.updatedAt,
     upd: `${clock(data.updatedAt, tz, now)} 更新${late ? `（${agoText}前）` : ''}`,
     status: err || (paused ? `今月の Actions の上限に達したため、収集を止めています。${stamp(data.pausedUntil, tz)} に再開します`
       : late ? `更新が止まっています（最後の更新から${agoText}）。下は古い値です` : ''),
     short: err ? err.replace(/（[^）]*）$/, '') : paused ? `収集を停止中（${stamp(data.pausedUntil, tz)} 再開）` : late ? '更新が止まっています' : '',
-    services: data.services.filter(s => s && typeof s === 'object').map(s => svcModel(s, tz, now, late || paused || !s.ok)),
+    services,
   };
 }
 // 次に描き直す時刻: 次の更新が届くころ（＋2分）。ただし回復の時刻が先に来るならその直後。早くても5分後、遅くても65分後（0時〜6時の1時間ごとの更新も待てるように）
@@ -511,7 +549,7 @@ function refreshAt(vm, nowMs) {
   const now = nowMs / 1000;
   let at = now + 600;
   if (!vm.empty) at = Math.min(Math.max(nextSlot(vm.updatedAt, vm.tz) + 120, now + 300), now + 3900);
-  for (const s of vm.services) for (const x of s.windows) if (x.future && x.at + 30 < at) at = Math.max(x.at + 30, now + 60);
+  for (const s of vm.services) for (const x of s.groups ? s.groups.flatMap(g => g.windows) : s.windows) if (x.future && x.at + 30 < at) at = Math.max(x.at + 30, now + 60);
   return new Date(at * 1000);
 }
 
@@ -548,7 +586,13 @@ function barImg(pct, w, h, fill, track) { const dc = canvas(w, h); roundRect(dc,
 function dotImg(d, color) { const dc = canvas(d, d); dc.setFillColor(col(color)); dc.fillEllipse(new Rect(0, 0, d, d)); return dc.getImage(); }
 function lineImg(w) { const dc = canvas(w, 1); dc.setFillColor(col(P.edge)); dc.fillRect(new Rect(0, 0, w, 1)); return dc.getImage(); }
 function img(parent, image, w, h, opacity) { const i = parent.addImage(image); i.imageSize = new Size(w, h); if (opacity !== undefined) i.imageOpacity = opacity; return i; }
-const dim = (s, x) => (!s.ok || x.stale ? 0.45 : 1); // 取れなかったサービス・前回の値は薄く
+const pctOf = x => (x && x.known ? `${x.shown}%` : '—'); // 値の無い枠は「—」（% を付けない）
+const isOld = (s, x) => (!s.ok && !s.groups) || Boolean(x && x.stale); // 取れなかったサービス・前回の値（Antigravity は取れなかった系統だけ。agModel が stale にしてある）
+const dim = (s, x) => (isOld(s, x) ? 0.45 : 1); // 古い値は薄く
+const back = x => (x.future ? `${x.clock}に回復` : x.rest === '回復済み' ? x.rest : '回復は未確認'); // 上限に達した枠で、棒の代わりに出す文
+// 上限に達しているものと、使えるようになる時刻。Antigravity は系統ごとに枠が別なので、系統の名前で書く（片方だけのときに、全部使えないように見えないように）
+const stops = (list, vm) => list.filter(s => s.until && !s.ended).flatMap(s => (s.groups ? s.groups.filter(g => g.until) : [s])).map(s => `${s.name} ${clock(s.until, vm.tz, vm.now)}`);
+const backs = lims => (lims.length === 2 && lims.join().includes('系') ? lims.map(t => `${t} に回復`).join('\n') : `${lims.join('・')} に回復`);
 function bar(parent, s, x, w, h) { return img(parent, barImg(x.pct, w, h, col(x.color), col(P.track)), w, h, dim(s, x)); }
 function nameRow(parent, s, size, withPlan) {
   const r = hrow(parent, 5);
@@ -557,7 +601,7 @@ function nameRow(parent, s, size, withPlan) {
   r.addSpacer();
   if (s.ended) txt(r, withPlan === 'date' ? s.endedText : '契約終了', size - 3, P.mute);
   else if (!s.ok) txt(r, '取得できず', size - 3, P.bad);
-  else if (withPlan && s.plan) txt(r, s.plan, size - 3, P.mute, 'medium');
+  else if (withPlan && (s.plan || s.asOf)) txt(r, s.plan || s.asOf, size - 3, P.mute, 'medium');
   return r;
 }
 // 回復の時刻と残り。残りは iPhone が数え続ける（描き直しの合間も進む）ので、時刻の後ろに置く
@@ -586,11 +630,29 @@ function sizes() {
 }
 
 // ---- 大きさごとの形 ----
+// 小の Antigravity: 棒の代わりに、2つの系統 × 5時間・1週間の表（％が4つ）
+function smallAg(w, s, inner) {
+  const numW = 31, gapW = 4, labW = inner - numW * 2 - gapW;
+  const top = hrow(w, 0), n = hrow(top, 4);
+  n.size = new Size(labW, 0);
+  img(n, dotImg(6, s.color), 6, 6);
+  txt(n, s.name, 11, P.ink, 'semibold');
+  n.addSpacer();
+  if (!s.groups.length) { cell(top, numW * 2 + gapW, 'right', '取得できず', 9, P.bad); return; }
+  cell(top, numW, 'right', '5時間', 9, P.mute); top.addSpacer(gapW); cell(top, numW, 'right', '1週間', 9, P.mute);
+  for (const g of s.groups) {
+    w.addSpacer(3);
+    const r = hrow(w, 0);
+    cell(r, labW, 'left', g.name, 10, P.mute, '', g.ok ? 1 : 0.45);
+    for (const id of CORE) { if (id !== CORE[0]) r.addSpacer(gapW); const x = g.windows.find(v => v.id === id); cell(r, numW, 'right', pctOf(x), 12, x ? x.color : P.mute, 'bold', x ? dim(s, x) : 1); }
+  }
+}
 function small(w, vm, z) {
   w.setPadding(12, 12, 10, 12);
   const inner = z.small - 24, labW = 30, pctW = 36, barW = inner - labW - pctW - 8;
   vm.services.slice(0, 2).forEach((s, i) => {
     if (i) w.addSpacer(6);
+    if (s.groups) { smallAg(w, s, inner); return; }
     nameRow(w, s, 12, false);
     if (s.ended) return;
     for (const x of s.windows) {
@@ -599,12 +661,19 @@ function small(w, vm, z) {
       cell(r, labW, 'left', x.period || x.sub, 10, P.mute, '', dim(s, x));
       // 上限に達している枠は、棒の代わりに使えるようになる時刻
       if (x.lim && x.future) cell(r, barW, 'left', `${x.clock}に回復`, 10, P.bad, 'medium', dim(s, x)); else bar(r, s, x, barW, 5);
-      cell(r, pctW, 'right', `${x.shown}%`, 13, x.color, 'bold', dim(s, x));
+      cell(r, pctW, 'right', pctOf(x), 13, x.color, 'bold', dim(s, x));
     }
   });
   w.addSpacer();
   // 新しい版があるときは、更新の時刻の前に一言（止まっている・読めないなどの知らせがあれば、そちらを出す）
   const fresh = !vm.short && vm.newer;
+  // Antigravity は読んだ時刻が違う（1時間に1回ほど）ので、いつの値か・取れなかったこと・上限なら回復の時刻を書く
+  const ag = vm.services.slice(0, 2).find(s => s.groups);
+  if (!vm.short && !fresh && ag && (ag.ok || ag.failNote.includes('の値'))) { // 値が一度も無いときは、名前の横の「取得できず」だけ
+    const lims = ag.ok ? stops([ag], vm) : [];
+    line(w, !ag.ok ? ag.failNote : lims.length ? backs(lims) : `${vm.upd}・Antigravity ${ag.asOf}`, 9, ag.ok && !lims.length ? P.mute : P.bad).lineLimit = lims.length > 1 ? 2 : 1;
+    return;
+  }
   line(w, vm.short || (fresh ? `新しい版あり・${vm.upd}` : vm.upd), 9, vm.warn ? P.warn : fresh ? P.fresh : P.mute);
 }
 function medium(w, vm, z) {
@@ -623,12 +692,37 @@ function medium(w, vm, z) {
     c.size = new Size(colW, 0);
     nameRow(c, s, 13, true);
     if (s.ended) continue;
+    if (s.groups) {
+      // Antigravity: 系統ごとに、5時間・1週間の％と棒を横に並べる
+      const half = Math.floor((colW - 10) / 2);
+      for (const g of s.groups) {
+        c.addSpacer(5);
+        line(c, g.head, 10, P.mute, '', g.ok ? 1 : 0.6);
+        c.addSpacer(1);
+        const r = hrow(c, 10);
+        r.topAlignContent(); // 片方だけ「○に回復」の文になっても、％の行をそろえる
+        for (const id of CORE) {
+          const x = g.windows.find(v => v.id === id), b = vcol(r, 0);
+          b.size = new Size(half, 0);
+          const t = hrow(b, 0);
+          txt(t, PERIOD[id], 10, P.mute, '', x ? dim(s, x) : 1);
+          t.addSpacer();
+          txt(t, pctOf(x), 14, x ? x.color : P.mute, 'bold', x ? dim(s, x) : 1);
+          b.addSpacer(2);
+          // 上限に達している枠は、棒の代わりに使えるようになる時刻
+          if (x && x.lim && x.at) line(b, back(x), 9, P.bad, 'medium', dim(s, x));
+          else bar(b, s, x || { pct: 0, color: P.mute, stale: false }, half, 5);
+        }
+      }
+      if (!s.groups.length) { c.addSpacer(5); line(c, s.error, 10, P.bad).lineLimit = 5; }
+      continue;
+    }
     for (const x of s.windows) {
       c.addSpacer(4);
       const r = hrow(c, 4);
       txt(r, x.period || x.sub, 11, P.mute, '', dim(s, x));
       r.addSpacer();
-      txt(r, `${x.shown}%`, 17, x.color, 'bold', dim(s, x));
+      txt(r, pctOf(x), 17, x.color, 'bold', dim(s, x));
       c.addSpacer(2);
       bar(c, s, x, colW, 6);
       c.addSpacer(3);
@@ -648,14 +742,55 @@ function large(w, vm, z) {
   // 帯・エラー・注記の行の数。少ないときは間を広げ、多いときは Gemini・Antigravity の行を出さない（はみ出さないように）
   const notes = vm.services.filter(s => !s.ended).reduce((n, s) => n + (s.error ? 1 : 0) + (s.oldNote ? 1 : 0) + [s.miss, s.credits, s.more > 0].filter(Boolean).length
     + s.windows.filter(x => x.sub).length + s.windows.filter(x => x.staleNote).length, vm.status ? 2 : 0);
-  const gap = notes <= 1 ? 10 : 6, sep = notes <= 1 ? 9 : 7;
+  // Antigravity の値があるときは行が多いので、Gemini と契約の終わった Codex（last）を1行に並べる。注記があるときは Antigravity のリセットの行を省く。
+  // Codex を使っている間（both。契約を戻したとき）はさらに、Codex の5時間・1週間を横に並べ、上の帯も短い文にする
+  const ag = vm.services.find(s => s.groups), last = ag && vm.services.find(s => s.ended), both = vm.services.some(s => BELOW.includes(s.id) && !s.ended);
+  const roomy = notes === 0 && !both;
   if (vm.status) {
     w.addSpacer(6);
     const b = hrow(w); b.backgroundColor = col(P.warn, 0.14); b.cornerRadius = 8; b.setPadding(5, 8, 5, 8);
-    const t = txt(b, vm.status, 11, P.warn); t.lineLimit = 2;
+    const t = txt(b, ag && both ? vm.short : vm.status, 11, P.warn); t.lineLimit = 2;
     b.addSpacer();
   }
+  const wide = notes <= 1 && !ag, gap = wide ? 10 : 6, sep = wide ? 9 : 7;
+  const half = Math.floor((inner - 14) / 2);
+  const halfRow = (parent, s, x) => { // 半分の幅に「期間・棒・％」。リセットの行を省くときは、上限に達した枠だけ棒の代わりに使えるようになる時刻
+    const r = hrow(parent, 6);
+    r.size = new Size(half, 0);
+    cell(r, 32, 'left', x.period, 11, P.ink, '', dim(s, x));
+    if (!roomy && x.lim && x.at) cell(r, half - 32 - 38 - 12, 'left', back(x), 10, P.bad, 'medium', dim(s, x)); else bar(r, s, x, half - 32 - 38 - 12, 6);
+    cell(r, 38, 'right', pctOf(x), 14, x.color, 'bold', dim(s, x));
+  };
+  const pairBlock = s => {
+    w.addSpacer(sep); img(w, lineImg(inner), inner, 1); w.addSpacer(sep);
+    nameRow(w, s, 15, true);
+    if (s.error) { w.addSpacer(2); line(w, s.error, 11, P.bad); }
+    w.addSpacer(4);
+    const row = hrow(w, 14);
+    for (const x of s.windows) halfRow(row, s, x);
+  };
+  const agBlock = s => {
+    w.addSpacer(sep); img(w, lineImg(inner), inner, 1); w.addSpacer(sep);
+    nameRow(w, s, 15, true);
+    if (s.error) { w.addSpacer(2); line(w, s.error, 11, P.bad).lineLimit = 2; }
+    const cols = hrow(w, 14);
+    cols.topAlignContent();
+    for (const g of s.groups) {
+      const c = vcol(cols, 0);
+      c.size = new Size(half, 0);
+      c.addSpacer(3);
+      line(c, g.head, 11, '#b8b9bf', 'medium', g.ok ? 1 : 0.6);
+      for (const x of g.windows) {
+        c.addSpacer(4);
+        halfRow(c, s, x);
+        if (roomy) { c.addSpacer(1); resetLine(c, x, 10, '', dim(s, x)); }
+      }
+      if (!g.windows.length) { c.addSpacer(4); line(c, '値がありません', 10, P.mute); }
+    }
+  };
   const block = s => {
+    if (s.groups) { agBlock(s); return; }
+    if (ag && BELOW.includes(s.id) && !s.ended) { pairBlock(s); return; }
     w.addSpacer(sep); img(w, lineImg(inner), inner, 1); w.addSpacer(sep);
     if (s.ended) { nameRow(w, s, 15, 'date'); return; }
     nameRow(w, s, 15, true);
@@ -666,7 +801,7 @@ function large(w, vm, z) {
       const r = hrow(w, 8);
       cell(r, labW, 'left', x.period, 13, P.ink, '', dim(s, x));
       bar(r, s, x, barW, 8);
-      cell(r, pctW, 'right', `${x.shown}%`, 16, x.color, 'bold', dim(s, x));
+      cell(r, pctW, 'right', pctOf(x), 16, x.color, 'bold', dim(s, x));
       w.addSpacer(2);
       const d = hrow(w, 0);
       d.addSpacer(labW + 8);
@@ -677,41 +812,42 @@ function large(w, vm, z) {
   };
   const isBelow = s => BELOW.includes(s.id);
   vm.services.filter(s => !isBelow(s)).forEach(block);
-  // Claude の下に、使用量を集めないサービスの公式の画面を開く行（Gemini・Antigravity を半分ずつ並べ、押した側が開く）
+  // Claude の下に、使用量を集めないサービスの公式の画面を開く行（Gemini・Antigravity を半分ずつ並べ、押した側が開く）。Antigravity の値があるときは Gemini だけで、右の半分は契約の終わった Codex
   // 契約の終わった Codex は1行だけで場所が空くので、帯や注記があっても出す
-  if (notes <= 1 || vm.services.some(s => s.ended)) {
+  if (ag ? last || roomy : notes <= 1 || vm.services.some(s => s.ended)) {
     w.addSpacer(sep); img(w, lineImg(inner), inner, 1); w.addSpacer(sep);
-    const row = hrow(w, 12), half = Math.floor((inner - 12) / 2);
-    for (const [name, url, color] of LINKS) {
+    const row = hrow(w, 12), side = Math.floor((inner - 12) / 2);
+    for (const [name, url, color] of ag ? LINKS.slice(0, 1) : LINKS) {
       const g = hrow(row, 5);
-      g.size = new Size(half, 0);
+      g.size = new Size(side, 0);
       g.url = url;
       img(g, dotImg(8, color), 8, 8);
       txt(g, name, 14, P.ink, 'semibold');
       g.addSpacer();
       txt(g, '使用量 ↗', 11, '#b8b9bf', 'medium');
     }
+    if (last) { const c = vcol(row, 0); c.size = new Size(side, 0); nameRow(c, last, 14, 'date'); }
   }
-  vm.services.filter(isBelow).forEach(block);
+  vm.services.filter(s => isBelow(s) && s !== last).forEach(block);
   w.addSpacer();
 }
 // ロック画面（色は iPhone が単色にするので、明るさで差を付ける）
 function rect(w, vm) {
-  const nameW = 50, numW = 44;
+  const nameW = 50, numW = 44, lims = stops(vm.services, vm), ag = vm.services.slice(0, 2).find(s => s.groups); // Antigravity は読んだ時刻が違うので書き分ける
+  const two = !vm.short && Boolean(ag) && lims.length > 1, less = two ? 1 : 0; // Antigravity の2つの系統などが上限なら下の行が2行になる。その分、文字を1つ小さく
   const head = hrow(w, 0);
   head.addSpacer(nameW);
-  for (const t of ['5時間', '1週間']) cell(head, numW, 'right', t, 10, '#ffffff', '', 0.7);
+  for (const t of ['5時間', '1週間']) cell(head, numW, 'right', t, 10 - less, '#ffffff', '', 0.7);
   for (const s of vm.services.slice(0, 2)) {
     const r = hrow(w, 0);
-    cell(r, nameW, 'left', s.name, 13, '#ffffff', 'semibold');
+    cell(r, nameW, 'left', s.name, 13 - less, '#ffffff', 'semibold');
     if (s.ended) { cell(r, numW * 2, 'right', '契約終了', 11, '#ffffff', 'medium', 0.5); continue; }
     for (const id of CORE) {
       const x = s.windows.find(v => v.id === id);
-      cell(r, numW, 'right', x ? `${x.shown}%` : '—', 13, '#ffffff', x && x.lim ? 'bold' : 'medium', !s.ok || (x && x.stale) ? 0.5 : 1);
+      cell(r, numW, 'right', pctOf(x), 13 - less, '#ffffff', x && x.lim ? 'bold' : 'medium', isOld(s, x) ? 0.5 : 1);
     }
   }
-  const lims = vm.services.filter(s => s.until && !s.ended).map(s => `${s.name} ${clock(s.until, vm.tz, vm.now)}`);
-  line(w, vm.short || (lims.length ? `${lims.join('・')} に回復` : vm.upd), 10, '#ffffff', '', 0.7);
+  line(w, vm.short || (lims.length ? backs(lims) : !ag ? vm.upd : ag.ok ? `${vm.upd}・Antigravity ${ag.asOf}` : ag.failNote), 10 - less, '#ffffff', '', 0.7).lineLimit = two ? 2 : 1;
 }
 function ringImg(pct, label, value) {
   const n = 64, lw = 5.5, dc = canvas(n, n), c = n / 2, r = (n - lw) / 2;
@@ -726,22 +862,22 @@ function ringImg(pct, label, value) {
   dc.setFont(Font.mediumSystemFont(9)); dc.setTextColor(col('#ffffff', 0.75)); dc.drawTextInRect(label, new Rect(0, 39, n, 12));
   return dc.getImage();
 }
-// 丸: 5時間枠の輪。ウィジェットの「Parameter」に codex と書くと Codex（空なら Claude）
+// 丸: 5時間枠の輪。ウィジェットの「Parameter」に codex・antigravity と書くと Codex・Antigravity（2つの系統の多い方）。空なら Claude
 function circular(w, vm, param) {
   w.addAccessoryWidgetBackground = true;
-  const want = /codex/i.test(String(param || '')) ? 'codex' : 'claude';
+  const p = String(param || ''), want = /codex/i.test(p) ? 'codex' : /antigravity|アンチグラビティ/i.test(p) ? 'antigravity' : 'claude';
   const s = vm.services.find(v => v.id === want) || vm.services[0];
   const x = s && !s.ended && (s.windows.find(v => v.id === 'five_hour') || s.windows[0]);
   // 古い値（取れなかった・更新が止まっている・読めない）や止めている間は、名前の代わりにそれを書く
-  const label = !s ? '' : s.ended ? '契約終了' : !s.ok || (x && x.stale) || vm.warn ? '古い値' : vm.paused ? '停止中' : s.name;
-  const i = img(w, ringImg(x ? x.pct : 0, label, x ? `${x.shown}%` : '—'), 64, 64);
+  const label = !s ? '' : s.ended ? '契約終了' : isOld(s, x) || vm.warn ? '古い値' : vm.paused ? '停止中' : s.groups && x && x.id !== 'five_hour' ? '1週間の枠' : s.name;
+  const i = img(w, ringImg(x ? x.pct : 0, label, pctOf(x)), 64, 64);
   i.centerAlignImage();
 }
 function inline(w, vm) {
   const use = vm.services.filter(s => !s.ended); // 契約が終わったサービスは出さない（残りの値まで「古い値」に見えないように）
-  const t = use.slice(0, 2).map(s => { const x = s.windows.find(v => v.id === 'five_hour') || s.windows[0]; return `${s.name} ${x ? `${x.shown}%` : '—'}`; });
-  // 古い値・止めている間は、先頭にそれを書く（後ろが切れても分かるように）
-  const mark = vm.warn || use.some(s => !s.ok) ? '古い値 ' : vm.paused ? '停止中 ' : '';
+  const t = use.slice(0, 2).map(s => { const x = s.windows.find(v => v.id === 'five_hour') || s.windows[0]; return `${s.name} ${!vm.warn && x && x.known && isOld(s, x) ? '古い値 ' : ''}${s.groups && x && x.id !== 'five_hour' ? '週' : ''}${pctOf(x)}`; }); // 5時間枠の無い契約では、週の枠だと分かるように
+  // 全部が古い値のとき・止めている間は、先頭にそれを書く（後ろが切れても分かるように）。片方だけ取れなかったときは、その値の前に書く
+  const mark = vm.warn ? '古い値 ' : vm.paused ? '停止中 ' : '';
   txt(w, mark + t.join('・'), 12, '#ffffff');
 }
 function message(w, family, title, body) {
@@ -892,9 +1028,11 @@ else await main();
   // サービスの色（そのままの色と、rgba() で薄めるための rgb）
   const COLOR = { claude: ['#e8875f', '232,135,95'], codex: ['#7b8cff', '123,140,255'] };
   const NO_COLOR = ['#c8c9ce', '200,201,206'];
-  // Gemini・Antigravity は使用量を集めない。公式の画面を開く行だけを置く（新しいタブで開き、ホーム画面のアプリの画面は残す）
+  // Gemini は使用量を集めない。公式の画面を開く行だけを置く（新しいタブで開き、ホーム画面のアプリの画面は残す）
   const GEMINI = { url: 'https://gemini.google.com/usage', color: ['#c58af9', '197,138,249'] };
-  // Antigravity は使用量だけのページが無いので、公式のウェブアプリを開く（使用量はモデルを選ぶ所の「使用方法を見る」。2026-12-14 に利用者の iPhone で確かめた）
+  // Antigravity は、集めた値（Gemini 系と Claude/GPT 系の2つのサービス。1時間に1回ほど読む）があれば1つの欄にまとめて出す。
+  // まだ無いとき（ログインの前）と取れないときは、公式のウェブアプリを開くリンク（使用量はモデルを選ぶ所の「使用方法を見る」。2026-12-14 に利用者の iPhone で確かめた）
+  const AG_GROUP = { ag_gemini: 'Gemini系', ag_3p: 'Claude/GPT系' };
   const AG = { url: 'https://antigravity.google.com/', color: ['#4fc3f7', '79,195,247'] };
   // Gemini・Antigravity の行より下に置くサービス。Codex は解約したので、利用者の依頼で下げた（2026-12-24）
   const BELOW = ['codex'];
@@ -1017,7 +1155,7 @@ else await main();
   }
 
   function winHtml(s, w, tz, now, unsure) {
-    const pct = Math.max(0, Math.min(100, w.usedPct));
+    const known = typeof w.usedPct === 'number', pct = known ? Math.max(0, Math.min(100, w.usedPct)) : 0; // 値の無い枠は 0% ではなく「—」
     const lim = w.limited || pct >= 100;
     const cls = pct >= 95 || lim ? 'lv95' : pct >= 80 ? 'lv80' : '';
     // 左の列には期間だけ（5時間・1週間）。別枠（Codex のモデル別など）や長い名前は、その上に1行で出す
@@ -1026,7 +1164,7 @@ else await main();
     const period = short || (label.length <= 4 ? label : '');
     const sub = period !== label && !PERIOD[w.id] ? label : '';
     // 切り捨てて出す（79.6% を「80%」と出すと、色と通知が80%の扱いになっていないのと食い違う）
-    const shown = pct > 0 && pct < 1 ? '<1' : Math.floor(pct);
+    const shown = !known ? '—' : `${pct > 0 && pct < 1 ? '<1' : Math.floor(pct)}%`;
     // 古い値のときは、回復の予定時刻を過ぎても「回復済み」とは言い切らない
     const rest = w.resetsAt - now <= 0 && (unsure || w.stale) ? '予定を過ぎました・未確認' : left(w.resetsAt - now);
     // 日時と（残り）の間でだけ折り返す
@@ -1034,8 +1172,8 @@ else await main();
     const old = w.stale ? ' old' : '';
     const note = w.stale && w.dataAt ? `<div class="d"><span class="k">前回の値</span><span class="v">${esc(stamp(w.dataAt, tz))} 時点</span></div>` : '';
     return `${sub ? `<div class="sub">${esc(sub)}</div>` : ''}<div class="w ${cls}${old}"><span class="lbl">${esc(period)}</span>
-        <div class="bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(pct)}" aria-label="${esc(s.name + ' ' + (sub || period))}"><div class="fill" style="width:${pct}%"></div></div>
-        <span class="pct">${esc(shown)}%</span></div>
+        <div class="bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(pct)}"${known ? '' : ' aria-valuetext="値がありません"'} aria-label="${esc(s.name + ' ' + (sub || period))}"><div class="fill" style="width:${pct}%"></div></div>
+        <span class="pct${known ? '' : ' none'}">${esc(shown)}</span></div>
       <div class="d${old}"><span class="k">リセット</span><span class="v${lim ? ' lim' : ''}">${reset}</span></div>${note}`;
   }
 
@@ -1057,6 +1195,7 @@ else await main();
     $('banner').innerHTML = paused
       ? `今月の Actions の上限に達したため、収集を止めています。${esc(stamp(data.pausedUntil, tz))} に再開します`
       : late ? `更新が止まっています（最後の更新から${esc(agoText)}）。下は古い値です` : '';
+    const gone = s => (s.ok ? (s.missingIds || []).filter(id => !s.windows.some(w => w.id === id)).map(id => (s.missing || [])[(s.missingIds || []).indexOf(id)] || id) : []);
     const svcHtml = s => {
       const [c, cr] = COLOR[s.id] || NO_COLOR;
       const below = BELOW.includes(s.id) ? ' below' : '';
@@ -1068,20 +1207,31 @@ else await main();
       // 止めている間・更新が止まっている間・取れなかったサービスは、回復の予定時刻を過ぎても「回復済み」とは言い切らない
       const rows = s.windows.map(w => winHtml(s, w, tz, now, late || paused || !s.ok)).join('');
       // 5時間枠・週枠が応答に無く、古い値も出せない（回復時刻を過ぎた）ときは、黙って消さずに一言出す
-      const gone = s.ok ? (s.missingIds || []).filter(id => !s.windows.some(w => w.id === id)).map(id => (s.missing || [])[(s.missingIds || []).indexOf(id)] || id) : [];
-      const miss = gone.length ? `<div class="old">${esc(gone.join('・'))}枠が応答にありません</div>` : '';
+      const miss = gone(s).length ? `<div class="old">${esc(gone(s).join('・'))}枠が応答にありません</div>` : '';
       const credits = s.resetCredits > 0 ? `<div class="d"><span class="k">リセット券</span><span class="v">${esc(s.resetCredits)}枚</span></div>` : '';
       return `<section class="svc${below}${s.ok ? '' : ' stale'}" style="--c:${c};--cr:${cr}">${head}${msg}${rows}${miss}${credits}</section>`;
     };
     const isBelow = s => BELOW.includes(s.id);
+    // Antigravity: 2つの系統を1つの欄に。1時間に1回ほどしか読まないので、見出しの右に「いつの値か」を出す。
+    // 前に読んだあとで枠の回復の時刻を過ぎていたら、「回復済み」とは言い切らない
+    const agHtml = list => {
+      const bad = list.find(s => !s.ok), at = Math.max(...list.map(s => s.dataAt || 0));
+      // 片方の系統だけ取れなかったときは、その系統の値に「前回の値 ○時点」を付ける（見出しの時刻はもう片方のもの）
+      const old = (s, w) => ({ ...w, stale: true, dataAt: s.dataAt === at ? 0 : w.dataAt || s.dataAt });
+      const rows = list.map(s => `<div class="grp">${esc(AG_GROUP[s.id] || s.name)}</div>` + (s.windows.map(w => winHtml(s, s.ok ? w : old(s, w), tz, now, late || paused || w.resetsAt > s.dataAt)).join('') || '<div class="old">値がありません</div>')
+        + (gone(s).length ? `<div class="old">${esc(gone(s).join('・'))}枠が応答にありません</div>` : '')).join('');
+      return `<section class="svc below ag" id="antigravity" style="--c:${AG.color[0]};--cr:${AG.color[1]}"><div class="name"><span class="dot"></span>Antigravity${at ? `<span class="plan">${esc(stamp(at, tz))} 時点</span>` : ''}</div>`
+        + (bad ? `<div class="err">取得できません：${esc(bad.error || '不明')}<br><a href="${AG.url}" target="_blank" rel="noopener noreferrer">公式の画面で見る ↗</a></div>` : '') + (at || !bad ? rows : '') + '</section>';
+    };
+    const ag = data.antigravity || [];
     $('list').innerHTML = data.services.filter(s => !isBelow(s)).map(svcHtml).join('')
       + `<a class="svc ext" id="gemini" href="${GEMINI.url}" target="_blank" rel="noopener noreferrer" style="--c:${GEMINI.color[0]};--cr:${GEMINI.color[1]}">`
       + `<span class="name"><span class="dot"></span>Gemini<span class="plan">使用量を開く <span aria-hidden="true">↗</span></span></span></a>`
-      + `<a class="svc ext" id="antigravity" href="${AG.url}" target="_blank" rel="noopener noreferrer" style="--c:${AG.color[0]};--cr:${AG.color[1]}">`
+      + (ag.length ? agHtml(ag) : `<a class="svc ext" id="antigravity" href="${AG.url}" target="_blank" rel="noopener noreferrer" style="--c:${AG.color[0]};--cr:${AG.color[1]}">`
       + `<span class="name"><span class="dot"></span>Antigravity<span class="plan">使用量を開く <span aria-hidden="true">↗</span></span></span>`
-      + `<span class="hint">開いたら、モデルを選ぶ所の「使用方法を見る」</span></a>`
+      + `<span class="hint">開いたら、モデルを選ぶ所の「使用方法を見る」</span></a>`)
       + data.services.filter(isBelow).map(svcHtml).join('');
-    $('foot').textContent = paused ? '' : '10分ごとに更新しています（0時〜6時は1時間ごと）';
+    $('foot').textContent = paused ? '' : `10分ごとに更新しています（0時〜6時${ag.length ? 'と Antigravity ' : ''}は1時間ごと）`;
     wire();
   }
 
@@ -1098,7 +1248,7 @@ else await main();
   let wireKey = '';
   function wire() {
     const panel = $('panel'), svg = $('wires'), layer = $('sparks');
-    // リンクだけの行（Gemini・Antigravity）と、その下に置いたサービスはつながない（線がリンクの行の点を貫かないように）
+    // リンクだけの行（Gemini）と、その下に置いたもの（Antigravity・Codex）はつながない（線がリンクの行の点を貫かないように）
     const dots = [...$('list').querySelectorAll('.svc:not(.ext):not(.below) .dot')];
     const still = !document.body.animate || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const box = panel.getBoundingClientRect();
