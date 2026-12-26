@@ -57,6 +57,22 @@ a.svc.ext .plan{color:#b8b9bf;white-space:nowrap} /* 文字を大きくして入
 a.svc.ext .hint{flex-basis:100%;margin-top:1px;font-size:12px;color:var(--mute)}
 a.svc.ext:active .name{opacity:.7}
 a.svc.ext:focus-visible{outline:2px solid #7b8cff;outline-offset:-2px;border-radius:8px}
+/* Gemini の値の欄（.gem。ショートカットで取り込んだとき）: 見出しの行は、値があっても公式の使用量のページを開くリンクのまま */
+.svc.gem a.name{min-height:44px;margin:-6px 0 -8px;color:inherit;text-decoration:none;flex-wrap:wrap;row-gap:0;-webkit-tap-highlight-color:rgba(255,255,255,.06)}
+.svc.gem a.name:active{opacity:.7}
+.svc.gem a.name:focus-visible{outline:2px solid #7b8cff;border-radius:8px}
+.svc.gem .plan{text-align:right}
+.svc.gem .plan .go{color:#b8b9bf;white-space:nowrap}
+/* ショートカットから開いたとき（取り込みの結果） */
+.take{margin-bottom:12px}
+.take[hidden]{display:none}
+.take h2{font-size:17px;line-height:1.35;margin:2px 0 4px var(--gut)}
+.take p{margin:6px 0 6px var(--gut);font-size:14px;color:#b8b9bf}
+.take p.bad{color:var(--warn)}
+.take p.good{color:var(--ok)}
+.take p a{color:#7cc4ff;display:inline-flex;align-items:center;min-height:44px}
+.take pre{margin:6px 0 6px var(--gut);padding:8px 10px;border-radius:10px;background:#1b1c1f;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
+.take .wbtn{margin-left:var(--gut)}
 /* 契約が終わったサービス（.ended）: 赤い表示も古い数字も出さず、静かな1行にたたむ */
 .svc.ended .name{flex-wrap:wrap;row-gap:0;font-weight:600;color:var(--mute)}
 .svc.ended .dot{top:.725em;background:#4a4b51;box-shadow:none}
@@ -112,6 +128,7 @@ button.wbtn:active{background:#34353b}
 .wnote{margin:10px 4px 0;line-height:1.55}
 .wmsg{margin:8px 4px 0;color:var(--ok);font-size:14px}
 .wmsg:empty{display:none}
+span.wmsg{display:block;margin:0 0 8px}
 .wmsg.bad{color:var(--warn)}
 .empty p{margin:.5em 0;font-size:15px}
 @media (max-width:359px){.d{grid-template-columns:40px 58px minmax(0,1fr)}}
@@ -119,6 +136,7 @@ button.wbtn:active{background:#34353b}
 </style>
 </head>
 <body>
+<section class="panel take" id="take" aria-live="polite" hidden></section>
 <div class="panel" id="panel">
   <svg class="wires" id="wires" aria-hidden="true"></svg>
   <header>
@@ -132,6 +150,23 @@ button.wbtn:active{background:#34353b}
   <div class="sparks" id="sparks" aria-hidden="true"></div>
 </div>
 <p class="foot" id="foot"></p>
+<details class="wid" id="gem-how">
+  <summary>Gemini の％も出せるようにする（最初に1回）</summary>
+  <ol>
+    <li>iPhone の「設定」→「アプリ」→「ショートカット」→「詳細」→「<b>スクリプトの実行を許可</b>」をオン（「アプリ」が無ければ、「設定」の一覧の中の「ショートカット」）</li>
+    <li><button type="button" class="wbtn" id="copy-gem">Gemini 用のコードをコピー</button><span class="wmsg" id="gmsg" role="status" aria-live="polite"></span>「ショートカット」アプリを開き、右上の「＋」</li>
+    <li>検索の欄に <b>JavaScript</b> と入れ、「<b>WebページでJavaScriptを実行</b>」を選ぶ。文字の入った欄の中を全部消して、コピーしたコードを貼り付ける</li>
+    <li>もう一度検索の欄に <b>URLを開く</b> と入れ、「<b>URLを開く</b>」を選ぶ</li>
+    <li>画面の下の「ⓘ」→「<b>共有シートに表示</b>」をオン →「完了」（または ✓）で戻る</li>
+    <li>一番上に増えた入力の行の、色の付いた文字（「すべて」「イメージ、その他…」など）を押し、「消去」で全部外してから「<b>SafariのWebページ</b>」だけを選ぶ →「完了」（または ✓）。その行が無ければ、「ⓘ」の画面の中で同じように選ぶ</li>
+    <li>つながりを見る: JavaScript の行に「<b>ショートカットの入力</b>」、URLを開くの行に JavaScript の結果が入っていれば大丈夫。うすい字の「Webページ」「URL」のままなら、そこを押して選ぶ</li>
+    <li>一番上の名前を押して「名称変更」→「<b>Gemini の％を取り込む</b>」。「完了」（または ✓）</li>
+  </ol>
+  <p class="wnote"><b>使うとき</b>: 上の一覧の Gemini の行を押す → ％が出たら共有ボタン（□に↑。無ければ「…」などのメニューの中の「共有」）→ 一覧を下へ送って「Gemini の％を取り込む」。許可を聞かれたら「常に許可」（無ければ「許可」）。</p>
+  <p class="wnote"><b>数字の見方</b>: ％は取り込んだ時の値で、自動では変わりません。リセットの時刻を過ぎると「未確認」になり、5時間と1週間の両方が過ぎると消えます。新しい％を見たいときは、もう一度取り込んでください。ウィジェットは、いちばん大きい形だけに出ます（「新しい版があります」と出ていたら、先に入れ替える）。Antigravity の「Gemini系」は Antigravity の画面に出る数字、ここで取り込むのは Gemini アプリの数字です。</p>
+  <p class="wnote"><b>うまくいかないとき</b>: 一覧に出ない → 手順5と6。「スクリプト」と出て止まる → 手順1。Gemini のアプリが開いてしまう → Safari のアドレスの欄に gemini.google.com/usage と入れて開く。「送りました」と出たのに画面に出ない → 手順2のボタンをもう一度押し、ショートカットの中のコードを全部消して貼り直す。</p>
+  <p class="wnote">このショートカットが読むのは、公式の使用量のページに見えている文字のうち、％の書かれた所の前後の行だけです。Google のログイン情報は読みません。画面へは％とリセットの時刻だけを、暗号化して送ります。</p>
+</details>
 <details class="wid" id="wid">
   <summary>ホーム画面・ロック画面のウィジェットにする</summary>
   <ol>
@@ -154,7 +189,7 @@ button.wbtn:active{background:#34353b}
 // ・端末に覚える最後の値は使用率だけ（鍵・トピックは入れない。ページの端末の記憶と同じ）。iPhone のロック中にキーチェーンを読めないときは、これを「前回の値」として出す
 // ・新しい版: 正本はダッシュボードのページに埋め込んだこのコード（版は VERSION）。ウィジェットが12時間に1回ページの版を確かめ、
 //   新しければ「新しい版があります」と出す。入れ替えは Scriptable の中で、確かめの窓で押したときだけ（前の版を残し、戻せる）
-const VERSION = 4;
+const VERSION = 6;
 const NTFY = 'https://ntfy.sh';
 const KEYCHAIN = 'usage-board-widget'; // キーチェーンの項目の名前（中身は {t: トピック, k: 鍵, u: ページの URL}）
 const CACHE = 'usage-board-widget-cache.json'; // 最後に読めた値 {id: 構成の目印, u: ページの URL, data}（鍵・トピックは入れない）
@@ -163,7 +198,7 @@ const PREV = 'usage-board-widget-prev.js'; // 新しい版に入れ替える前�
 const CHECK_EVERY = 12 * 3600; // ウィジェットがページの版を確かめる間隔（秒）
 const HEAD = '// AIの使用量 — iPhone のホーム画面・ロック画面のウィジェット'; // このコードの1行目の始まり（ページから読んだものがこのコードかを見分ける）
 // 使用量を集めないサービスは、公式の画面を開く行だけを置く（Gemini は使用量のページ。Antigravity はウェブアプリで、使用量はモデルの一覧の下の「使用方法を見る」。
-// Antigravity の値が届いているときは、行の代わりに値を出す）
+// Antigravity の値が届いているときは、行の代わりに値を出す。Gemini は、利用者がショートカットで取り込んだ値があれば、大の形の行に％を出す）
 const LINKS = [['Gemini', 'https://gemini.google.com/usage', '#c58af9'], ['Antigravity', 'https://antigravity.google.com/', '#4fc3f7']];
 // 色はページと同じ（地は板の色、棒は緑 → 80% で琥珀 → 95% で赤）。fresh は「新しい版があります」
 const P = { bg: '#121214', ink: '#eeeeef', mute: '#9a9ba1', track: '#2e2f34', edge: '#26272b', ok: '#3ddc84', warn: '#f5b83d', bad: '#ff5f57', fresh: '#7cc4ff' };
@@ -478,7 +513,7 @@ function winModel(w, tz, now, unsure) {
     pct, known, lim, color: !known ? P.mute : pct >= 95 || lim ? P.bad : pct >= 80 ? P.warn : P.ok,
     // 切り捨てて出す（79.6% を「80%」と出すと、色と通知の扱いと食い違う）
     shown: !known ? '—' : pct > 0 && pct < 1 ? '<1' : String(Math.floor(pct)),
-    at, future, when: at === null ? '不明' : stamp(at, tz), clock: at === null ? '' : clock(at, tz, now),
+    at, future, when: at !== null ? stamp(at, tz) : known && pct === 0 ? '未使用' : '不明', clock: at === null ? '' : clock(at, tz, now),
     // 古い値のときは、回復の予定時刻を過ぎても「回復済み」とは言い切らない
     rest: at === null ? '' : future ? left(at - now) : unsure || w.stale ? '予定を過ぎました・未確認' : '回復済み',
     stale: Boolean(w.stale), staleNote: w.stale && w.dataAt ? `前回の値 ${stamp(w.dataAt, tz)} 時点` : '',
@@ -524,6 +559,15 @@ function agModel(list, tz, now, unsure) {
     ended: false, asOf: at ? `${clock(at, tz, now)} 時点` : '', groups: at ? groups : [], windows, more: 0, miss: '', credits: '', until: Math.max(0, ...groups.map(g => g.until || 0)) || null,
   };
 }
+// Gemini: 利用者が公式のページを開いてショートカットで取り込んだ値（自動では読まない）。どの枠も回復の時刻を過ぎたら出さない（リンクだけの行に戻る）
+function gemModel(s, tz, now) {
+  const len = { five_hour: 5 * 3600, seven_day: 7 * 86400 };
+  const all = s && Number.isFinite(s.dataAt) && Array.isArray(s.windows) ? s.windows.filter(w => w && CORE.includes(w.id)) : [];
+  const over = w => (typeof w.resetsAt === 'number' ? w.resetsAt : s.dataAt + len[w.id]) <= now; // 時刻が分からなければ、読んだ時刻＋枠の長さまで
+  if (all.every(over)) return null;
+  // 回復の時刻を過ぎた枠は、いまの値が分からない（「未確認」と出す）
+  return { asOf: `${clock(s.dataAt, tz, now)} 時点`, windows: CORE.map(id => all.find(w => w.id === id)).filter(Boolean).map(w => winModel(over(w) ? { ...w, stale: true } : w, tz, now, true)) };
+}
 function viewModel(data, err, now) {
   if (!data) return { empty: true, err: err || 'データがありません', services: [] };
   const tz = typeof data.tz === 'string' && data.tz ? data.tz : 'Asia/Tokyo';
@@ -539,7 +583,7 @@ function viewModel(data, err, now) {
     empty: false, tz, now, paused, late, err, warn: Boolean(err) || late, updatedAt: data.updatedAt,
     upd: `${clock(data.updatedAt, tz, now)} 更新${late ? `（${agoText}前）` : ''}`,
     status: err || (paused ? `今月の Actions の上限に達したため、収集を止めています。${stamp(data.pausedUntil, tz)} に再開します`
-      : late ? `更新が止まっています（最後の更新から${agoText}）。下は古い値です` : ''),
+      : late ? `更新が止まっています（最後の更新から${agoText}）。下は古い値です` : ''), gem: gemModel(data.gemini, tz, now),
     short: err ? err.replace(/（[^）]*）$/, '') : paused ? `収集を停止中（${stamp(data.pausedUntil, tz)} 再開）` : late ? '更新が止まっています' : '',
     services,
   };
@@ -549,7 +593,7 @@ function refreshAt(vm, nowMs) {
   const now = nowMs / 1000;
   let at = now + 600;
   if (!vm.empty) at = Math.min(Math.max(nextSlot(vm.updatedAt, vm.tz) + 120, now + 300), now + 3900);
-  for (const s of vm.services) for (const x of s.groups ? s.groups.flatMap(g => g.windows) : s.windows) if (x.future && x.at + 30 < at) at = Math.max(x.at + 30, now + 60);
+  for (const s of [...vm.services, ...(vm.gem ? [vm.gem] : [])]) for (const x of s.groups ? s.groups.flatMap(g => g.windows) : s.windows) if (x.future && x.at + 30 < at) at = Math.max(x.at + 30, now + 60);
   return new Date(at * 1000);
 }
 
@@ -607,7 +651,8 @@ function nameRow(parent, s, size, withPlan) {
 // 回復の時刻と残り。残りは iPhone が数え続ける（描き直しの合間も進む）ので、時刻の後ろに置く
 function resetLine(parent, x, size, prefix, opacity) {
   const r = hrow(parent, 0);
-  if (x.at === null) txt(r, `${prefix}不明`, size, P.mute, '', opacity);
+  if (x.at === null) txt(r, prefix && x.when === '未使用' ? `${prefix}なし（未使用）` : `${prefix}${x.when}`, // 使っていない枠には、回復の時刻が届かないことがある（Antigravity）
+    size, P.mute, '', opacity);
   else if (!x.future) txt(r, `${prefix}${x.clock}・${x.rest}`, size, x.lim ? P.bad : P.mute, '', opacity);
   else {
     txt(r, `${prefix}${x.clock}・あと`, size, x.lim ? P.bad : P.mute, '', opacity);
@@ -752,7 +797,8 @@ function large(w, vm, z) {
     const t = txt(b, ag && both ? vm.short : vm.status, 11, P.warn); t.lineLimit = 2;
     b.addSpacer();
   }
-  const wide = notes <= 1 && !ag, gap = wide ? 10 : 6, sep = wide ? 9 : 7;
+  const gem = ag && !roomy ? null : vm.gem; // Gemini の値の行は、注記などで行が多いときは出さない（公式の画面を開く行だけにする）
+  const wide = notes <= 1 && !ag, gap = wide ? 10 : 6, sep = wide ? 9 : gem ? 5 : 7;
   const half = Math.floor((inner - 14) / 2);
   const halfRow = (parent, s, x) => { // 半分の幅に「期間・棒・％」。リセットの行を省くときは、上限に達した枠だけ棒の代わりに使えるようになる時刻
     const r = hrow(parent, 6);
@@ -818,13 +864,22 @@ function large(w, vm, z) {
     w.addSpacer(sep); img(w, lineImg(inner), inner, 1); w.addSpacer(sep);
     const row = hrow(w, 12), side = Math.floor((inner - 12) / 2);
     for (const [name, url, color] of ag ? LINKS.slice(0, 1) : LINKS) {
-      const g = hrow(row, 5);
-      g.size = new Size(side, 0);
-      g.url = url;
+      const vals = name === 'Gemini' && gem, box = vals ? vcol(row, 0) : hrow(row, 5);
+      box.size = new Size(side, 0);
+      box.url = url;
+      const g = vals ? hrow(box, 5) : box;
       img(g, dotImg(8, color), 8, 8);
       txt(g, name, 14, P.ink, 'semibold');
       g.addSpacer();
-      txt(g, '使用量 ↗', 11, '#b8b9bf', 'medium');
+      if (!vals) { txt(g, '使用量 ↗', 11, '#b8b9bf', 'medium'); continue; }
+      // 取り込んだ Gemini の値。自動では変わらないので、名前の横に「いつの値か」を必ず添え、下の行に5時間・1週間の％を並べる
+      txt(g, gem.asOf, 10, P.mute);
+      const r = hrow(box, 12);
+      for (const x of gem.windows) {
+        const c = hrow(r, 0);
+        c.size = new Size(Math.floor((side - 12) / 2), 0);
+        txt(c, x.period, 11, P.mute); c.addSpacer(); txt(c, x.stale ? '未確認' : pctOf(x), x.stale ? 10 : 14, x.stale ? P.mute : x.color, x.stale ? 'medium' : 'bold');
+      }
     }
     if (last) { const c = vcol(row, 0); c.size = new Size(side, 0); nameRow(c, last, 14, 'date'); }
   }
@@ -1022,6 +1077,164 @@ async function main() {
 if (typeof module === 'object' && module && /** @type {any} */ (module).ubTest) module.exports = { decrypt, gcmOpen, fromB64u, utf8, SBOX, encryptBlock, roundKeys, fingerprint, parseSetup, pageUrl, viewModel, refreshAt, left, nextSlot, stamp, clock, makeWidget, VERSION, HEAD, LINKS, CHECK_EVERY, pickCode, parses, versionOf };
 else await main();
 </script>
+<script id="gemini-lib">
+// Gemini アプリの使用量を、利用者が Safari で公式の使用量のページを開いて共有ボタンのショートカットを押したときだけ取り込む。
+// ショートカットは見えている文字だけをこのページの URL の # に付けて開く（# 以降はサーバーに送られない）。文字の読み取りはここでする
+// （公式のページの書き方が変わっても、このページを直せば済み、ショートカットを作り直さなくてよい）。
+// トピックと鍵は画面の設定から計算で作り、ショートカットにはこの2つだけを入れる（画面の鍵は入れない。collector/lib/gemini.mjs と同じ計算）
+const UBG = (() => {
+  const PERIOD = { five_hour: ['5時間', 5 * 3600], seven_day: ['週間', 7 * 86400] };
+  const enc = s => new TextEncoder().encode(s);
+  const toB64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+  async function channel(t, k) {
+    const h = async what => toB64u(await crypto.subtle.digest('SHA-256', enc(`usage-board gemini ${what}\n${t}\n${k}`)));
+    return { topic: `ub-gem-${(await h('topic')).replace(/[-_]/g, 'x').slice(0, 24)}`, key: await h('key') };
+  }
+  async function seal(obj, k) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await crypto.subtle.importKey('raw', fromB64u(k), 'AES-GCM', false, ['encrypt']);
+    return `v1.${toB64u(iv)}.${toB64u(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc(JSON.stringify(obj))))}`;
+  }
+
+  // 回復の時刻の文 → { at } ／ { past: true }（読めたが過ぎている＝古いままのページ）／ null（読めない）。端末の時刻で読む。from は「値の時刻」。
+  // 「16:22にリセット」「11月16日の7:22にリセット」「明日の午前7:22」「Resets at 4:22 PM」「Resets Nov 16 at 7:22 AM」「3時間20分後」「残り 3時間17分」。
+  // 間違った時刻を出すより「不明」のほうがよいので、読み残した日付らしい言葉があれば null にする
+  const MON = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec', WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  function resetOf(text, from, len, now = from) {
+    let s = String(text).normalize('NFKC').replace(/\s+/g, ' ').toLowerCase();
+    const cut = re => { const m = re.exec(s); if (m) s = `${s.slice(0, m.index)} ${s.slice(m.index + m[0].length)}`; return m; };
+    const base = new Date(from * 1000), Y = base.getFullYear(), M = base.getMonth(), D = base.getDate();
+    const c = cut(/(午前|午後)?\s*(\d{1,2})(?::|時(?!間))\s*(\d{2})?\s*分?\s*([ap]\.?\s?m\b\.?)?(?!\s*[:\d])/) || cut(/()\b(\d{1,2})()\s*([ap]\.?\s?m\b\.?)/);
+    if (!c) { // 時刻が無ければ「あとどれだけ」の書き方だけを読む
+      const unit = '(?:(\\d+)\\s*(?:日|days?|d\\b))?[\\s,と]*(?:(\\d+)\\s*(?:時間|hours?|hrs?|h\\b))?[\\s,と]*(?:and\\s+)?(?:(\\d+)\\s*(?:分|minutes?|mins?|m\\b))?';
+      const r = [`(?:残り|あと|\\bin\\b)\\s*(?:約|about)?\\s*${unit}`, `${unit}\\s*(?:後|以内|left\\b|remaining\\b)`].map(re => [...s.matchAll(new RegExp(re, 'g'))].find(m => m[1] || m[2] || m[3])).find(Boolean);
+      if (!r) return null;
+      const at = from + (Number(r[1] || 0) * 1440 + Number(r[2] || 0) * 60 + Number(r[3] || 0)) * 60;
+      return at > from + len + 3600 ? null : at > now ? { at } : { past: true };
+    }
+    let h = Number(c[2]); const mi = Number(c[3] || 0), half = c[1] || (c[4] ? c[4][0] : '');
+    if (h > 23 || mi > 59 || (half && h > 12)) return null;
+    if (half) h = h % 12 + (half === '午後' || half === 'p' ? 12 : 0);
+    const day = (y, m, d) => Math.floor(new Date(y, m, d, h, mi).getTime() / 1000);
+    const years = (m, d, y) => (y ? [day(Number(y), m, d)] : [-1, 0, 1].map(i => day(Y + i, m, d))), plus = i => day(Y, M, D + i);
+    let m, list;
+    if ((m = cut(/(?:(\d{4})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*日/)) || (m = cut(/(?:\b(\d{4})[/-])?\b(\d{1,2})[/-](\d{1,2})\b/))) list = years(Number(m[2]) - 1, Number(m[3]), m[1]);
+    else if ((m = cut(new RegExp(`\\b(${MON})[a-z]*\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s*(\\d{4})\\b)?`)))) list = years(MON.split('|').indexOf(m[1]), Number(m[2]), m[3]);
+    else if ((m = cut(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MON})[a-z]*\\.?(?:,?\\s*(\\d{4})\\b)?`)))) list = years(MON.split('|').indexOf(m[2]), Number(m[1]), m[3]);
+    else if ((m = cut(/明後日|あさって|明日|\btomorrow\b|今日|本日|\btoday\b/))) list = [plus(/明後日|あさって/.test(m[0]) ? 2 : /明日|tomorrow/.test(m[0]) ? 1 : 0)];
+    else if ((m = cut(/(\d+)\s*日後/))) list = [plus(Number(m[1]))];
+    else if ((m = /([日月火水木金土])曜|[(]([日月火水木金土])[)]/.exec(s)) || (m = /\b(sun|mon|tue|wed|thu|fri|sat)/.exec(s))) list = Array.from({ length: 9 }, (_, i) => plus(i)).filter(t => new Date(t * 1000).getDay() === ('日月火水木金土'.includes(m[1] || m[2]) ? '日月火水木金土'.indexOf(m[1] || m[2]) : WD.indexOf(m[1])));
+    else if (len <= 86400) list = [plus(-1), plus(0), plus(1)]; // 5時間枠: 日付が無ければ、昨日・今日・明日のうち枠の長さに合うもの。無ければ、もう過ぎている
+    else { if (plus(0) <= now) return null; list = [plus(0)]; } // 週の枠: 今日のこれからなら読む。過ぎた時刻なら、今日か明日か決められない
+    s = s.replace(/[日月火水木金土]曜日?|[(][日月火水木金土][)]|\b(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/g, ' ');
+    if (/\d|[年月日週]|翌|next|week|month/.test(s)) return null; // 読み残し
+    const at = list.find(t => t > from && t <= from + len + 3600);
+    if (at) return at > now ? { at } : { past: true };
+    return list.some(t => t <= now && t > now - 8 * 86400) ? { past: true } : null;
+  }
+
+  // 使用量のページの文字 → { v, at, windows } ／ { stale: true }（回復の時刻を過ぎた古いままのページ）／ null（読めない）。
+  // 並びは「現在の使用量（5時間）」「1週間の上限」の見出しごとに「6% 使用中」と「…にリセット」。
+  // 見出しは行の頭で見分け、％はその下の数行の「使用中／残り」が付いたもの（無ければ、％だけの行が1つのとき）だけを使う。説明の文・広告・チャットの題・別の欄の％を拾わないため
+  const JA = '(?=$|[\\s\\d(:・·])', EN = '(?=$|\\s*[\\d(:・·]|\\s+(?:resets?\\b|[a-z_]+$))'; // 見出しの後ろ。英語は、文の続き（weekly limit applies …）を見出しとみなさない
+  const HEAD = [['five_hour', new RegExp(`^(?:[a-z_]+ )?(?:現在の(?:使用量|使用状況|セッション)|5\\s*時間(?:ごと)?の?(?:使用量|使用状況|上限|制限|枠))${JA}|^(?:current (?:usage|session)|5[\\s-]*hours? (?:usage|limit|window))${EN}`)],
+    ['seven_day', new RegExp(`^(?:[a-z_]+ )?(?:1\\s*)?週(?:間)?(?:ごと)?の?(?:使用量|使用状況|上限|制限|枠)${JA}|^(?:weekly|7[\\s-]*day) (?:usage|limits?|window)${EN}`)]];
+  const N = '(\\d{1,3}(?:\\.\\d+)?)\\s*%', SPAN = '(?:\\d+\\s*(?:日|時間|分|days?|hours?|hrs?|minutes?|mins?|[dhm])(?![a-z])[\\sと,]*)+';
+  const USED = new RegExp(`${N}\\s*(?:使用(?:中|済み?|(?=$|[\\s(・·]))|used\\b)|(?:使用(?:中|済み?|量)?|\\bused):?\\s*${N}`), LEFT = new RegExp(`${N}\\s*(?:残|remaining\\b|left\\b)|(?:残り|\\bremaining|\\bleft):?\\s*${N}`), BARE = new RegExp(`^${N}$`);
+  const LAST = new RegExp(`[・·(]?\\s*(?:残り|あと)\\s*約?\\s*${SPAN}\\)?|[・·(]?\\s*${SPAN}(?:left|remaining)\\b\\)?`, 'g'); // 残り「時間」（残りの％と取り違えないように外す）
+  const OTHER = /^---$|クレジット|ストレージ|容量|\bcredits?\b|\bstorage\b/, RESET = /リセット|回復|reset|refresh|残り|あと|\bleft\b|remaining/, DATE = new RegExp(`\\d月\\s*\\d+\\s*日|\\d/\\d|\\b(?:${MON})[a-z]*\\.? \\d|\\d (?:${MON})`);
+  const tidy = l => l.normalize('NFKC').replace(/([^\x00-\x7f])(?=[A-Za-z])|([A-Za-z])(?=[^\x00-\x7f])|([a-z])(?=[A-Z\d])|(%)(?=[A-Za-z])/g, '$& ').toLowerCase().replace(/\b(usage|limits?|used)(info|help)/g, '$1 $2').replace(/\s+/g, ' ').trim(); // くっついた印の名前（info など）や％を離す
+  function parse(text, now) {
+    const lines = [];
+    for (const l of String(text).split('\n').map(tidy).filter(Boolean)) { // 1つの文が行に分かれたもの（「6%」と「使用中」、「残り」と「3時間」、「11月16日の」と「7:22にリセット」、「16:22」と「にリセット」）をつなぐ
+      const p = lines[lines.length - 1];
+      if (p && (/(?:^|\s)(?:残り|あと)$/.test(p) ? new RegExp(`^約?\\s*${SPAN}`).test(l) : new RegExp(`^(?:resets?(?: (?:at|on|in))?|(?:\\d+年)?\\d+月\\d+日\\s*の?|(?:resets? (?:on )?)?(?:${MON})[a-z]*\\.? \\d+,?(?: at)?)$`).test(p) && /\d/.test(l) && !/%/.test(l))) lines[lines.length - 1] = `${p} ${l}`;
+      else if (p && BARE.test(p) && /^(?:使用中|使用済み?|使用|used|残り|remaining|left)$/.test(l)) lines[lines.length - 1] = `${p} ${l}`;
+      else if (p && /^に?(?:リセット|回復)\D*$/.test(l) && /\d$/.test(p) && !/%/.test(p)) lines[lines.length - 1] = `${p} ${l}`;
+      else lines.push(l);
+    }
+    let at = now, stale = false;
+    for (const l of lines) { // 「更新: 5分前」なら、その時の値。1日以上前なら古い
+      if (/(?:更新|updated).{0,12}(?:\d+\s*(?:日|days?)\s*(?:前|ago)|昨日|yesterday)/.test(l)) stale = true;
+      const ago = /(?:更新|updated)\D{0,12}(?:(\d+)\s*(?:時間|hours?|hrs?|h)\s*)?(?:(\d+)\s*(?:分|minutes?|mins?|m)\s*)?(?:前|ago)/.exec(l);
+      if (ago) at = Math.min(at, now - Number(ago[1] || 0) * 3600 - Number(ago[2] || 0) * 60);
+    }
+    const heads = lines.map((l, i) => [i, (HEAD.find(([, re]) => re.test(l)) || [])[0]]).filter(x => x[1]), got = {};
+    heads.forEach(([i, id], k) => {
+      if (got[id]) return;
+      let part = lines.slice(i, Math.min(i + 8, k + 1 < heads.length ? heads[k + 1][0] : Infinity)).map((l, j) => (j ? l : l.replace(HEAD.find(h => h[0] === id)[1], ' ').trim()));
+      const other = part.findIndex((l, j) => j > 0 && OTHER.test(l)), bare = part.map(l => l.replace(LAST, ' ').replace(/\s+/g, ' ').trim());
+      if (other > 0) part = part.slice(0, other);
+      const hit = part.findIndex((_, j) => USED.test(bare[j]) || LEFT.test(bare[j])), only = part.map((_, j) => j).filter(j => BARE.test(bare[j]));
+      const j = hit >= 0 ? hit : only.length === 1 ? only[0] : -1;
+      const early = part.findIndex(l => /リセット|reset/.test(l) && !/%/.test(l));
+      if (j < 0 || (early >= 0 && j > early + 1)) return; // リセットの行より後ろの離れた％は、別の欄のもの
+      const u = USED.exec(bare[j]), l = !u && LEFT.exec(bare[j]), word = x => /^(?:残り|remaining|left)$/.test(bare[x] || '');
+      const pct = u ? Number(u[1] || u[2]) : l ? 100 - Number(l[1] || l[2]) : word(j + 1) || word(j - 1) ? 100 - Number(BARE.exec(bare[j])[1]) : Number(BARE.exec(bare[j])[1]);
+      if (!(pct >= 0 && pct <= 100)) return;
+      const rest = part.map(x => x.replace(new RegExp(`(?:残り|使用\\S*)?\\s*${N}\\s*(?:使用(?:中|済み?)?|used|残り(?!\\s*約?\\s*\\d)|(?:remaining|left)\\b)?`, 'g'), ' '));
+      const from = rest.filter(x => RESET.test(x) && /\d/.test(x)), dated = rest.some(x => DATE.test(x) && !from.includes(x)); // 日付だけが別の行に残っていたら、時刻だけで決めない
+      const reset = from.filter(x => !dated || DATE.test(x)).map(x => resetOf(x, at, PERIOD[id][1], now)).find(Boolean) || null;
+      if (reset && reset.past && pct > 0) stale = true;
+      got[id] = { id, usedPct: Math.round(pct * 10) / 10, resetsAt: reset && reset.at ? reset.at : null };
+    });
+    const windows = Object.keys(PERIOD).map(id => got[id]).filter(Boolean);
+    return !windows.length ? null : stale ? { stale: true } : { v: 1, at, windows };
+  }
+
+  // 送った・届いた値を確かめて、ほかのサービスと同じ形にする（collector/lib/gemini.mjs の geminiService と同じ決まり）
+  const over = (s, w, now) => (w.resetsAt ?? s.dataAt + PERIOD[w.id][1]) <= now; // 回復の時刻を過ぎたか（時刻が分からなければ、読んだ時刻＋枠の長さ）
+  const alive = (s, now) => Boolean(s) && Array.isArray(s.windows) && s.windows.some(w => PERIOD[w.id] && !over(s, w, now));
+  function service(got, now) {
+    if (!got || typeof got !== 'object' || got.v !== 1 || !Number.isInteger(got.at) || got.at > now + 300 || !Array.isArray(got.windows)) return null;
+    const windows = [];
+    for (const [id, [label, len]] of Object.entries(PERIOD)) {
+      const w = got.windows.find(x => x && x.id === id);
+      if (!w || typeof w.usedPct !== 'number' || !(w.usedPct >= 0 && w.usedPct <= 100)) continue;
+      const resetsAt = Number.isInteger(w.resetsAt) && w.resetsAt > got.at - 86400 && w.resetsAt < got.at + len + 86400 ? w.resetsAt : null;
+      windows.push({ id, label, usedPct: w.usedPct, resetsAt, limited: w.usedPct >= 100 });
+    }
+    const s = { id: 'gemini', name: 'Gemini', ok: true, dataAt: got.at, windows };
+    return alive(s, now) ? s : null;
+  }
+
+  // ショートカットの「WebページでJavaScriptを実行」に貼るコード。使用量のページで、％の書かれた所の前後の行だけを取り出す
+  // （それ以外のページでは何も読まない）。読み取りも送信もここではしない。あとから直しにくい部分なので、必ず1回だけ completion を呼ぶ形にし、
+  // ％が見つからないときは原因を調べるための数（行・枠の中の文書の数）だけを渡す。メールアドレスの入った行は渡さない
+  const shortcut = (page, ch) => `// AIの使用量: Gemini の使用量のページに見えている文字だけを、自分の画面へ渡す
+(() => {
+  const read = () => {
+    if (location.hostname !== 'gemini.google.com' || !/\\/usage\\b/.test(location.pathname)) return '!page';
+    const texts = [];
+    const add = root => {
+      const main = root.querySelector('main, [role=main]'), all = root.body || root;
+      const own = el => (el.innerText !== undefined ? el.innerText : Array.from(el.children).filter(c => !/^(STYLE|SCRIPT|TEMPLATE|NOSCRIPT)$/.test(c.tagName)).map(c => c.innerText || '').join('\\n'));
+      texts.push(main && /\\d\\s*[%％]/.test(own(main)) ? own(main) : own(all));
+      root.querySelectorAll('*').forEach(e => {
+        if (e.shadowRoot) add(e.shadowRoot);
+        if (e.tagName === 'IFRAME') { try { if (e.contentDocument) add(e.contentDocument); } catch (x) {} }
+      });
+    };
+    add(document);
+    const lines = texts.join('\\n').split('\\n').map(s => Array.from(s.trim()).slice(0, 60).join('')).filter(s => s && !/@/.test(s));
+    const find = re => lines.map((s, i) => (re.test(s) ? i : -1)).filter(i => i >= 0);
+    const pct = find(/\\d\\s*[%％]/), head = find(/^(\\w+ )?(現在の|5\\s*時間|(1\\s*)?週|current|weekly|[57][\\s-]*(hour|day))/i);
+    const near = i => head.filter(h => h <= i && h >= i - 7).pop();
+    const some = [i => near(i) !== undefined, i => /使用|残|used|left|remaining/i.test(lines[i]), i => /^\\d[\\d.]*\\s*[%％]$/.test(lines[i]), () => true].map(ok => pct.filter(ok)).find(a => a.length);
+    if (!some) return '!none lines=' + lines.length + ' frames=' + document.querySelectorAll('iframe').length + ' parts=' + texts.length + ' bars=' + document.querySelectorAll('[role=progressbar], progress').length;
+    const pick = lines.map((_, i) => i).filter(i => some.some(p => i <= p + 3 && i >= Math.min(p - 5, near(p) === undefined ? p : near(p)))).slice(0, 40);
+    return pick.map((i, k) => (k && pick[k - 1] !== i - 1 ? '---\\n' : '') + lines[i]).join('\\n');
+  };
+  let g = '!error', age = 0; // age: このページを開いてからの分
+  try { g = encodeURIComponent(read()); } catch (e) { g = '!error'; }
+  try { age = Math.round((Date.now() - performance.timeOrigin) / 60000) || 0; } catch (e) {}
+  completion(${JSON.stringify(page)} + '#gt=${ch.topic}&gk=${ch.key}&a=' + age + '&g=' + g);
+})();
+`;
+  return { channel, seal, parse, resetOf, service, over, alive, shortcut };
+})();
+</script>
 <script>
 {
   const NTFY = 'https://ntfy.sh';
@@ -1041,6 +1254,9 @@ else await main();
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let data = null, lastFetch = 0, err = '', cfgT = null, loadSeq = 0;
+  let gemCode = null; // ショートカットに貼るコード（押した時に計算を待つと、iPhone がコピーを断ることがあるので、先に作っておく）
+  let takeSeq = 0, takeDraw = null; // 取り込みの何回目か（前の回の送信の結果で、あとの回の表示を変えない）と、その値の描き直し
+  let gemGot = null; // 中継先から直接読んだ Gemini の値（ショートカットで取り込んだもの。collect が受け取るまでの最長1時間も、画面にはすぐ出す）
 
   // 設定は URL の # に入る（#t=データ用トピック&k=鍵）。ホーム画面から開いたときのために端末にも覚えておく
   function readConfig() {
@@ -1080,17 +1296,19 @@ else await main();
   async function load() {
     const cfg = readConfig();
     if (!cfg) { // 読み込み中のものがあっても、その結果は使わない。前の構成の値も消す（30秒ごとの描き直しで出さない）
-      loadSeq++; data = null; cfgT = null; err = '';
+      loadSeq++; data = null; cfgT = null; err = ''; gemGot = null;
       $('reload').classList.remove('spin'); renderEmpty(); return;
     }
     // 構成（トピックと鍵の組）が変わったら、前の構成の値は出さない（読み込みが終わるまで「読み込み中」にする）
+    for (const x of ['panel', 'gem-how', 'wid']) $(x).hidden = false; // 取り込みの結果だけを見せていたあとで、鍵付きの URL が開かれたとき
     const id = fingerprint(`${cfg.t}#${cfg.k}`);
-    if (cfgT !== id) { data = null; cfgT = id; err = ''; clearView('読み込み中…'); wire(); }
+    if (cfgT !== id) { data = null; gemGot = null; cfgT = id; err = ''; clearView('読み込み中…'); wire(); }
     // 端末に覚えた最後の値は、同じ構成のものだけ使う（以前の形式は構成の目印が無いので使わない）
     const cached = () => { try { const c = JSON.parse(localStorage.getItem('ub-last') || 'null'); return c && c.id === id ? c.data : null; } catch { return null; } };
     const seq = ++loadSeq;
     lastFetch = Date.now();
     $('reload').classList.add('spin');
+    loadGemini(cfg, id);
     let got = null, empty = false, failure = '';
     // 20秒で打ち切る（AbortSignal.timeout が無い古い Safari でも効くように、タイマーで止める）
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -1133,6 +1351,74 @@ else await main();
     render();
   }
 
+  // Gemini の値だけを読む（読めなくても何も出さない。使用量の本体の読み込みは待たせない）
+  async function loadGemini(cfg, id) {
+    try {
+      const ch = await UBG.channel(cfg.t, cfg.k);
+      gemCode = { id, code: UBG.shortcut(`${location.origin}${location.pathname}`, ch) };
+      const res = await fetch(`${NTFY}/${ch.topic}/json?poll=1&since=12h`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const msgs = (await res.text()).trim().split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(m => m && m.event === 'message');
+      let got = null; // 読んだ時刻がいちばん新しいもの（送り直しで、古い値があとから届くことがある）
+      for (const m of msgs.slice(-20)) { const s = UBG.service(await decrypt(m.message, ch.key).catch(() => null), Math.floor(Date.now() / 1000)); if (s && !(got && got.dataAt > s.dataAt)) got = s; }
+      if (!got || cfgT !== id || (gemGot && gemGot.dataAt >= got.dataAt)) return;
+      gemGot = got;
+      if (data) render();
+    } catch { /* 次の読み込みでまた試す */ }
+  }
+
+  // ショートカットから開いたとき（# に gt・gk・g が付いている）: 文字を読み取り、暗号化して中継先へ送り、結果を上に出す
+  async function take() {
+    const h = new URLSearchParams(location.hash.slice(1)), ch = { topic: h.get('gt'), key: h.get('gk') }, text = h.get('g');
+    if (text === null || !/^ub-gem-[A-Za-z0-9]{24}$/.test(ch.topic || '') || !/^[\w-]{43}$/.test(ch.key || '')) return;
+    history.replaceState(null, '', location.pathname); // 読み直しでもう一度取り込まないように、履歴に残さない
+    const box = $('take'), now = Math.floor(Date.now() / 1000), tz = 'Asia/Tokyo', my = ++takeSeq;
+    takeDraw = null;
+    const open = `<p><a href="${GEMINI.url}">Gemini の使用量のページを開く ↗</a></p>`;
+    box.hidden = false;
+    // 開いてから5時間たったページは、時刻だけでは昨日の値か今日の値か見分けられないので、開き直してもらう
+    const read = UBG.parse(text, now), v = read && Number(h.get('a')) >= 300 ? { stale: true } : read, s = v && UBG.service(v, now);
+    const raw = say => `<p class="bad">${say}（名前やメールアドレスが入っていたら消してください）。</p><pre>${esc(text)}</pre><button type="button" class="wbtn" id="take-copy">この文をコピー</button>`;
+    const rawCopy = () => $('take-copy').addEventListener('click', async e => { e.target.textContent = await copyText(text) ? 'コピーしました' : 'コピーできませんでした。もう一度押してください'; });
+    if (!s) {
+      const none = text.startsWith('!none') || Boolean(v), why = text === '!page' ? 'Gemini の使用量のページではありませんでした。下から開いてください。ログインの画面が出たら、先にログインしてください。'
+        : text.startsWith('!none') ? '％が出る前に押したようです。下から Gemini のページを開き、数字が出てから共有ボタンを押してください。'
+        : text === '!error' ? 'ページの文字を読めませんでした。下から Gemini のページを開き、数字が出てから共有ボタンを押してください。'
+        : v ? 'ページが古いままのようです（開いてから時間がたったか、リセットの時刻を過ぎています）。下から Gemini のページを開き直して、共有ボタンを押してください。' : '';
+      box.innerHTML = `<h2>Gemini の％を取り込めませんでした</h2>` + (why ? `<p class="bad">${why}</p>${open}` : '')
+        + (none ? raw(v ? '開き直しても何度もこうなるときは、下の文を Claude に送ってください' : '数字が出ているのに何度もこうなるときは、下の文を Claude に送ってください') : why ? '' : raw('％の書かれ方が、思っていたものと違いました。下の文をコピーして、Claude に送ってください'));
+      if (none || !why) rawCopy();
+      return;
+    }
+    const lack = Object.entries(PERIOD).filter(([id]) => id !== 'unknown' && !s.windows.some(w => w.id === id)).map(x => x[1]), kept = s.windows.map(w => PERIOD[w.id]).join('・');
+    const vals = () => gemHtml(s, tz, Math.floor(Date.now() / 1000)).replace(' id="gemini"', '');
+    takeDraw = () => { $('take-vals').innerHTML = vals(); }; // 残り時間を進める。回復の時刻を過ぎたら「未確認」にする
+    box.innerHTML = `<h2>Gemini の％を読み取りました</h2><div id="take-vals">${vals()}</div><p id="take-say" role="status"></p>`
+      + (lack.length ? raw(`${esc(lack.join('・'))}の％は見つかりませんでした（${esc(kept)}だけ残します）。毎回出るときは、下の文を Claude に送ってください`) : '');
+    if (lack.length) rawCopy();
+    const cfg = readConfig(), tell = (cls, t) => { if (my !== takeSeq) return; $('take-say').className = cls; $('take-say').textContent = t; };
+    const send = async () => {
+      tell('', '画面へ送っています…');
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null, timer = ctl ? setTimeout(() => ctl.abort(), 15000) : null;
+      try {
+        const res = await fetch(`${NTFY}/${ch.topic}?priority=1&firebase=no`, { method: 'POST', body: await UBG.seal(v, ch.key), signal: ctl ? ctl.signal : undefined });
+        if (!res.ok) throw new Error('busy');
+        // ログインをやり直すと鍵が変わる。前の鍵のショートカットの値は、いまの画面には届かない
+        const same = !cfg || (await UBG.channel(cfg.t, cfg.k)).topic === ch.topic;
+        tell(same ? 'good' : 'bad', same ? '送りました。ホーム画面の「AIの使用量」に出ます（ウィジェットは、いちばん大きい形だけに、次の更新のあと出ます）。このページは閉じて大丈夫です。'
+          : '送りましたが、このブラウザの画面とは鍵が違います。ホーム画面の「AIの使用量」に出なければ、画面の下の「Gemini の％も出せるようにする」でコードをコピーし直して、ショートカットの中のコードと入れ替えてください。');
+        if (cfg) loadGemini(cfg, fingerprint(`${cfg.t}#${cfg.k}`)); // このブラウザで画面も開けるなら、下の一覧にもすぐ出す
+      } catch (e) {
+        if (my !== takeSeq) return;
+        tell('bad', e.message === 'busy' ? '送れませんでした（中継先が混んでいるようです）。1〜2分待ってから「もう一度送る」を押してください。' : '送れませんでした（電波を確かめてください）。');
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'wbtn'; b.textContent = 'もう一度送る'; b.onclick = () => { b.remove(); send(); };
+        $('take-say').after(b);
+      } finally { clearTimeout(timer); }
+    };
+    await send();
+  }
+
   const pad = n => String(n).padStart(2, '0');
   function parts(ts, tz) {
     const o = {};
@@ -1168,7 +1454,7 @@ else await main();
     // 古い値のときは、回復の予定時刻を過ぎても「回復済み」とは言い切らない
     const rest = w.resetsAt - now <= 0 && (unsure || w.stale) ? '予定を過ぎました・未確認' : left(w.resetsAt - now);
     // 日時と（残り）の間でだけ折り返す
-    const reset = w.resetsAt ? `<span class="nw">${esc(stamp(w.resetsAt, tz))}</span><span class="nw">（${esc(rest)}）</span>` : '不明';
+    const reset = w.resetsAt ? `<span class="nw">${esc(stamp(w.resetsAt, tz))}</span><span class="nw">（${esc(rest)}）</span>` : w.over ? '未確認' : known && pct === 0 ? 'なし（未使用）' : '不明'; // 使っていない枠には、回復の時刻が届かないことがある（Antigravity）
     const old = w.stale ? ' old' : '';
     const note = w.stale && w.dataAt ? `<div class="d"><span class="k">前回の値</span><span class="v">${esc(stamp(w.dataAt, tz))} 時点</span></div>` : '';
     return `${sub ? `<div class="sub">${esc(sub)}</div>` : ''}<div class="w ${cls}${old}"><span class="lbl">${esc(period)}</span>
@@ -1176,6 +1462,16 @@ else await main();
         <span class="pct${known ? '' : ' none'}">${esc(shown)}</span></div>
       <div class="d${old}"><span class="k">リセット</span><span class="v${lim ? ' lim' : ''}">${reset}</span></div>${note}`;
   }
+
+  // Gemini の値: 中継先から直接読んだもの（取り込んだ直後）と、collect が持ち越しているもの（data.gemini）の新しいほう。どの枠も回復の時刻を過ぎたら出さない
+  function geminiNow(now) {
+    const kept = data && data.gemini, best = gemGot && !(kept && kept.dataAt > gemGot.dataAt) ? gemGot : kept;
+    return UBG.alive(best, now) ? best : null;
+  }
+  // 自動では読まないので、見出しに「いつの値か」を出す。回復の時刻を過ぎた枠は、いまの値が分からないので薄くして「未確認」とする
+  const gemHtml = (s, tz, now) => `<section class="svc below gem" id="gemini" style="--c:${GEMINI.color[0]};--cr:${GEMINI.color[1]}">`
+    + `<a class="name" href="${GEMINI.url}" target="_blank" rel="noopener noreferrer"><span class="dot"></span>Gemini<span class="plan"><span>${esc(stamp(s.dataAt, tz))} に取り込み・</span><wbr><span class="go">開く <span aria-hidden="true">↗</span></span></span></a>`
+    + s.windows.map(w => winHtml(s, UBG.over(s, w, now) ? { ...w, stale: true, over: true } : w, tz, now, true)).join('') + '</section>';
 
   function render() {
     if (!cfgT) { renderEmpty(); return; } // 鍵が無い（設定が消えた）
@@ -1224,19 +1520,21 @@ else await main();
         + (bad ? `<div class="err">取得できません：${esc(bad.error || '不明')}<br><a href="${AG.url}" target="_blank" rel="noopener noreferrer">公式の画面で見る ↗</a></div>` : '') + (at || !bad ? rows : '') + '</section>';
     };
     const ag = data.antigravity || [];
+    const gem = geminiNow(now);
     $('list').innerHTML = data.services.filter(s => !isBelow(s)).map(svcHtml).join('')
-      + `<a class="svc ext" id="gemini" href="${GEMINI.url}" target="_blank" rel="noopener noreferrer" style="--c:${GEMINI.color[0]};--cr:${GEMINI.color[1]}">`
-      + `<span class="name"><span class="dot"></span>Gemini<span class="plan">使用量を開く <span aria-hidden="true">↗</span></span></span></a>`
+      + (gem ? gemHtml(gem, tz, now) : `<a class="svc ext" id="gemini" href="${GEMINI.url}" target="_blank" rel="noopener noreferrer" style="--c:${GEMINI.color[0]};--cr:${GEMINI.color[1]}">`
+      + `<span class="name"><span class="dot"></span>Gemini<span class="plan">使用量を開く <span aria-hidden="true">↗</span></span></span></a>`)
       + (ag.length ? agHtml(ag) : `<a class="svc ext" id="antigravity" href="${AG.url}" target="_blank" rel="noopener noreferrer" style="--c:${AG.color[0]};--cr:${AG.color[1]}">`
       + `<span class="name"><span class="dot"></span>Antigravity<span class="plan">使用量を開く <span aria-hidden="true">↗</span></span></span>`
       + `<span class="hint">開いたら、モデルを選ぶ所の「使用方法を見る」</span></a>`)
       + data.services.filter(isBelow).map(svcHtml).join('');
-    $('foot').textContent = paused ? '' : `10分ごとに更新しています（0時〜6時${ag.length ? 'と Antigravity ' : ''}は1時間ごと）`;
+    $('foot').textContent = paused ? '' : `10分ごとに更新しています（0時〜6時${ag.length ? 'と Antigravity ' : ''}は1時間ごと${gem ? '。Gemini は取り込んだ時だけ' : ''}）`;
     wire();
   }
 
   function renderEmpty() {
     clearView(''); $('foot').textContent = '';
+    if (!$('take').hidden) { for (const id of ['panel', 'gem-how', 'wid']) $(id).hidden = true; return; } // 取り込みの結果だけを見せる（鍵が無いのは、いつものブラウザでは普通のこと）
     $('list').innerHTML = `<div class="empty"><p><b>このブラウザには、画面を開くための鍵がありません。</b></p><p>ホーム画面の「AIの使用量」から開いてください（通知から開くと、鍵の無いブラウザで開くことがあります）。</p><p>初めてのときは、ログインが終わったときに非公開リポジトリの Issue に届く URL を Safari で開いてから「ホーム画面に追加」してください。</p></div>`;
     wire();
   }
@@ -1311,13 +1609,27 @@ else await main();
     say(done ? '鍵をコピーしました。Scriptable でスクリプトを実行してください' : 'コピーできませんでした。もう一度押してください', !done);
   });
 
+  $('copy-gem').addEventListener('click', async () => {
+    const cfg = readConfig(), tell = (t, bad) => { $('gmsg').textContent = t; $('gmsg').classList.toggle('bad', Boolean(bad)); };
+    if (!cfg) { tell('このブラウザには鍵がありません。ホーム画面の「AIの使用量」から開いて押してください', true); return; }
+    const done = gemCode && gemCode.id === fingerprint(`${cfg.t}#${cfg.k}`) && await copyText(gemCode.code);
+    tell(done ? 'コードをコピーしました。ショートカットの、文字の入った欄に貼り付けてください' : 'コピーできませんでした。もう一度押してください', !done);
+  });
+
   $('reload').addEventListener('click', load);
-  addEventListener('hashchange', load);
+  const start = () => { take(); load(); };
+  addEventListener('hashchange', start);
   addEventListener('resize', wire);
   if (typeof ResizeObserver === 'function') { const sizeWatch = new ResizeObserver(() => wire()); sizeWatch.observe($('panel')); }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastFetch > 30000) load(); });
-  setInterval(() => { if (document.hidden) return; if (Date.now() - lastFetch > 120000) load(); else render(); }, 30000);
-  load();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (takeDraw) takeDraw();
+    if (Date.now() - lastFetch > 30000) { load(); return; }
+    const cfg = readConfig(); // すぐ戻ってきたときも、取り込んだばかりの Gemini の値だけは読む
+    if (cfg) loadGemini(cfg, fingerprint(`${cfg.t}#${cfg.k}`));
+  });
+  setInterval(() => { if (document.hidden) return; if (takeDraw) takeDraw(); if (Date.now() - lastFetch > 120000) load(); else render(); }, 30000);
+  start();
 }
 </script>
 </body>
